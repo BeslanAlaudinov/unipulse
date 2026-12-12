@@ -72,14 +72,16 @@ window.createDecisionTools=({service,h,api,el,openModal,notify,update,go,reportG
      week.cases.add(g.id)
      weeks.set(monday,week)
    }
-   const trend=[...weeks].sort(([a],[b])=>a.localeCompare(b)).map(([date,w])=>'Неделя с '+new Date(date).toLocaleDateString('ru-RU',{timeZone:'UTC'})+' — обращений '+w.count+', проблем '+w.cases.size)
+   const weekly=[...weeks].sort(([a],[b])=>a.localeCompare(b))
+   const trend=weekly.map(([date,w])=>'Неделя с '+new Date(date).toLocaleDateString('ru-RU',{timeZone:'UTC'})+' — обращений '+w.count+', проблем '+w.cases.size)
    const totals=new Map()
    for(const g of list)totals.set(g.type,(totals.get(g.type)||0)+g.sources.length)
    const ordered=[...totals].sort((a,b)=>b[1]-a[1])
-   const lines=['UniPulse. Сводка за период '+period(),service.me.department||'Все подразделения',
-     'Обращений — '+n+'. Проблем — '+list.length+'.',
+   const highlights=[
      'Текущие статусы. На разборе — '+count('new')+', передано — '+count('sent')+', в работе — '+count('working')+', решено — '+count('done')+'.',
-     'Чаще всего обращались по темам','',...ordered.slice(0,5).map(([k,v])=>k+' — '+v),
+     'Самые частые типы проблем по числу обращений',...ordered.slice(0,5).map(([k,v])=>k+' — '+v)]
+   const lines=['UniPulse. Сводка за период '+period(),service.me.department||'Все подразделения',
+     'Обращений — '+n+'. Проблем — '+list.length+'.',...highlights,
      'Всплески от пяти обращений за 30 минут — '+peaks.length+'.','Повторы в разные дни — '+series.length+'.']
    const refs=g=>g.sources.map(s=>s.id).join(', ')
    const repeats=series.map(matches=>matches[0].type+' — '+place(matches[0])+' — '+matches.length+' случаев, обращений — '+matches.reduce((n,g)=>n+g.sources.length,0))
@@ -87,10 +89,10 @@ window.createDecisionTools=({service,h,api,el,openModal,notify,update,go,reportG
      'Меры и открытые вопросы по проблемам за период',...list.map(g=>display({...g,start:g.sources[0].time})+' — '+(status(g)==='done'?service.reviews[g.id].result:'Следующий шаг — '+g.recommendation)+' ('+refs(g)+')')].join('\n')
    const saved=service.solutions.map(s=>({g:current().find(g=>g.id===s.id),note:s})).filter(x=>x.g)
    const library=collection('База решений за всё время ('+saved.length+')',saved.length?saved.map(x=>line(x.note.body)+item(x.g)).join(''):line('Проверенное решение можно сохранить из закрытой проблемы.'))
-   const markup=(n?collection('Сводка для руководства',lines.filter(Boolean).slice(2).map(line).join('')+(trend.length>1?collection('Динамика по неделям',trend.map(line).join('')):'')+action('download','Скачать отчёт (.txt)')):'')+
+   const markup=(n?collection('Сводка для руководства',highlights.map(line).join('')+action('download','Скачать отчёт (.txt)')):'')+
      (series.length?collection('Повторяющиеся проблемы ('+series.length+')',series.map((matches,i)=>line(repeats[i])+matches.map(item).join('')).join('')):'')+
      (peaks.length?collection('Всплески за период ('+peaks.length+')',peaks.map(item).join('')):'')
-   return {markup:'<div class="case-report">'+markup+library+'</div>',text}
+   return {markup:'<div class="case-report">'+markup+library+'</div>',text,weekly}
  }
  function editor(g,split){
    const origin=split?g.sources:current().filter(other=>other.id!==g.id&&status(other)==='new'&&!active(other))

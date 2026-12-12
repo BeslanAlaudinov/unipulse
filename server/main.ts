@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createGzip } from 'node:zlib'
 import { pipeline } from 'node:stream'
 import { createHash, randomBytes } from 'node:crypto'
-import { createEmployee, db, departments, history, importCsv, initialize, logout, RequestError, session, signIn, snapshot } from './store.ts'
+import { createEmployee, db, departments, history, importCsv, initialize, logout, RequestError, session, signIn } from './store.ts'
 import {account,administer,directory,photoFor,personal,reply,requireAdmin,requireApplicant,requireWork,submit,suggest,workspace,updateReview,roles} from './workflow.ts'
 import {taxonomy} from '../src/types.ts'
 import {emailAction,emailState,startEmail} from './email.ts'
@@ -99,7 +99,7 @@ async function json(req:IncomingMessage,limit=32000){
   try{const item=JSON.parse(buf.toString());if(!item||typeof item!=='object'||Array.isArray(item))throw Error();return item}catch{throw new RequestError(400,'Некорректный запрос.')}
 }
 function exportReport(body:any,login:string){
-  const {groups}=workspace(login)
+  const {groups,reviews:statuses}=workspace(login)
   if(!Array.isArray(body.ids)||!body.ids.every((id:unknown)=>typeof id==='string'))throw new RequestError(400,'Укажите выборку для экспорта.')
   const ids=new Set<string>(body.ids)
   if(body.kind==='appeals'){
@@ -110,12 +110,12 @@ function exportReport(body:any,login:string){
     })],true)
   }
   if(body.kind!=='issues')throw new RequestError(400,'Неизвестный тип экспорта.')
-  const statuses=snapshot().reviews,labels:Record<string,string>={new:'На разборе',sent:'Передана',working:'В работе',done:'Решена'}
+  const labels:Record<string,string>={new:'На разборе',sent:'Передана',working:'В работе',done:'Решена'}
   const selection=body.period
   if(selection!=null&&(!Array.isArray(selection)||selection.length!==2||!selection.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d))))throw new RequestError(400,'Некорректный период.')
-  return csvFile([['Тема','Тип','Проблема','Обращения за период','Всего обращений','Рекомендация','Подразделение','Состояние','Время изменения','ID'],...groups.filter(g=>ids.has(g.id)).map(g=>{
+  return csvFile([['Тема','Тип','Проблема','Обращения за период','Всего обращений','Рекомендация','Подразделение','Состояние','Время изменения','ID','Срок решения (UTC)','Решено (UTC)'],...groups.filter(g=>ids.has(g.id)).map(g=>{
     const review=statuses[g.id],count=selection?g.sources.filter(s=>{const day=s.time===null?'':new Date(s.time).toISOString().slice(0,10);return day>=selection[0]&&day<=selection[1]}).length:g.sources.length
-    return [g.category,g.type||"",g.title,count,g.sources.length,g.recommendation, departments.find(d=>d.id===(review?.to||g.ownerId))?.name||'Уточнить подразделение',labels[review?.status||'new'],review?.at||'',g.sources.map(s=>s.id).join(', ')]
+    return [g.category,g.type||"",g.title,count,g.sources.length,g.recommendation, departments.find(d=>d.id===(review?.to||g.ownerId))?.name||'Уточнить подразделение',labels[review?.status||'new'],review?.at||'',g.sources.map(s=>s.id).join(', '),review?.dueAt||'',review?.resolvedAt||'']
   })],true)
 }
 const server=createServer(async(req,res)=>{

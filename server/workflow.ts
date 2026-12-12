@@ -86,6 +86,7 @@ function permissions(me:ReturnType<typeof account>,g:Incident,r:any){
   return {
     statuses,
     classify:me.admin,
+    deadline:writable&&!done,
     assign:writable&&!done&&!!g.ownerId,
     question:writable&&!done
   }
@@ -299,6 +300,11 @@ function announce(id:string,text:string){
 export function writeReview(id:string,prev:any,login:string,changes:any){
   const at=new Date(Math.max(Date.now(),(Date.parse(prev.at)||0)+1)).toISOString()
   const next={...prev,...changes,at,actor:login}
+  if(changes.status==='done'&&prev.status!=='done')next.resolvedAt=at
+  if(prev.status==='done'&&changes.status&&changes.status!=='done'){
+    next.resolvedAt=null
+    next.dueAt=null
+  }
   db.prepare('INSERT OR REPLACE INTO reviews VALUES(?,?)').run(id,JSON.stringify(next))
   return next
 }
@@ -343,8 +349,8 @@ export function updateReview(login:string,b:any){
   check((r.at||null)===(b.expected||null),'Статус изменился. Обновите страницу.',409)
   const policy=permissionsById[g.id]
   if(b.action!==undefined){
-    check(b.status===undefined && ['question','classify'].includes(b.action),'Укажите одно действие.',400)
-    check(b.action==='question'?policy.question:policy.classify)
+    check(b.status===undefined && ['question','classify','deadline'].includes(b.action),'Укажите одно действие.',400)
+    check(b.action==='deadline'?policy.deadline:b.action==='question'?policy.question:policy.classify)
   }else{
     check(['working','new','sent','done'].includes(b.status),'Неизвестное состояние.',400)
     check(policy.statuses.includes(b.status)||(b.status==='working'&&policy.assign&&!!b.assignee),'Это действие недоступно для текущего исполнителя или статуса.')
@@ -355,6 +361,14 @@ export function updateReview(login:string,b:any){
       check(r.status!=='done'&&linked[g.id]?.some(t=>t.id===b.ticket),'Заявка недоступна.',400)
       message(b.ticket,'question',field(b.text))
       action='Запрошено уточнение'
+    }else if(b.action==='deadline'){
+      const hours=b.hours
+      check([4,24,72,168,336,720].includes(hours)||hours===null&&!!r.dueAt,'Выберите срок решения.',400)
+      const dueAt=hours===null?null:new Date(Date.now()+hours*3600000).toISOString()
+      change={dueAt}
+      const format=(iso:string)=>new Date(iso).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'})
+      action=dueAt?'Срок решения до '+format(dueAt)+' МСК':'Срок решения снят'
+      if(r.dueAt)action+=' (ранее до '+format(r.dueAt)+' МСК)'
     }else if(b.action==='classify'){
       check(me.admin&&taxonomy.has(b.signal))
       const label=classifyType(b.signal)

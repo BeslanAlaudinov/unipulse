@@ -1315,7 +1315,9 @@ async function submitFile(){
   function metrics(items) {
     const total = items.reduce((n, g) => n + g.sources.length, 0), repeated = items.filter((g) => g.sources.length > 1).reduce((n, g) => n + g.sources.length, 0);
     const pct = total ? Math.round(repeated * 100 / total) : 0;
-    return `<div class="statsline"><div class="metric"><b>${integer.format(items.length)}</b> <span>${countWord(items.length, problemForms)}</span></div><div class="metric"><b>${integer.format(total)}</b> <span>${countWord(total, appealForms)}</span></div><div class="band"><small>${pct}% обращений связаны с другими</small><span class="bandline"><i style="width:${pct}%"></i></span></div></div>`;
+    const done=items.filter(g=>workflow(g)==='done').length
+    const values=[['Обращения',integer.format(total)],['Проблемы',integer.format(items.length)],['Решено проблем',integer.format(done)],['Обращения в группах',pct+'%']]
+    return `<dl class="report-totals">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`
   }
   function sourceRow(s) {
     return `<article class="source ${selectedSource === s.id ? "highlight" : ""}" tabindex="-1" id="msg-${h(s.id)}" data-source="${h(s.id)}"><time>${s.time === null ? "—" : clockTime.format(s.time)}</time><div class="stem" aria-hidden="true"></div><div class="sourcebody"><div class="tags"><strong>${h(roles[s.role] || s.role || "Автор не указан")}</strong>${s.channel ? `<span class="tag">${h(channels[s.channel] || s.channel)}</span>` : ""}<span class="tag">${h(s.id)}</span></div><p tabindex="0">${h(s.text)}</p><button class="open-source-record" type="button" data-source-record="${h(s.id)}" aria-label="Прочитать обращение ${h(s.id)}">${icon("next")}</button></div></article>`;
@@ -1701,7 +1703,7 @@ async function submitFile(){
     if(!g)return ''
     const r=rec(g),a=actionSet(g)
     const why=g.sources.length>1?`<div class="explain"><button class="quiet" id="reasonBtn" data-pop="reason" aria-expanded="false">${icon('help')}Почему связаны?</button></div>`:''
-    const info=`<div class="decision"><div><span class="label">${icon("checklist")}${r.status==="done"?"Решение":"Что проверить"}</span><p>${h(r.status==="done"&&r.result?r.result:g.recommendation)}</p></div><div><span class="label">${icon("unit")}${r.to||!service.me.admin||r.assignee||r.status==='done'?"Подразделение":"Кому передать"}</span><p>${h(dest(g)?deptName(dest(g)):"Уточнить адресата")}</p>${r.assignee?`<p class="assignee">Исполнитель — ${h(r.assignee)}</p>`:''}${r.at?`<small class="updated">Обновлено ${stamp(g)}</small>`:''}</div></div>`
+    const info=`<div class="decision"><div><span class="label">${icon("checklist")}${r.status==="done"?"Решение":"Что проверить"}</span><p>${h(r.status==="done"&&r.result?r.result:g.recommendation)}</p></div><div><span class="label">${icon("unit")}${r.to||!service.me.admin||r.assignee||r.status==='done'?"Подразделение":"Кому передать"}</span><p>${h(dest(g)?deptName(dest(g)):"Уточнить адресата")}</p>${r.assignee?`<p class="assignee">Исполнитель — ${h(r.assignee)}</p>`:''}${office.dueControl(g)}${r.at?`<small class="updated">Обновлено ${stamp(g)}</small>`:''}</div></div>`
     return `<div class="badgeline"><span class="submeta">${h(g.category)}${g.type!=="Без типа"?" / "+h(g.type):""}</span></div><div class="titleline"><h2>${h(g.title)}</h2>${problemStatus(g)}${safety(g)?'<span class="risk">Риск для безопасности</span>':""}</div><div class="facts"><span>${h(loc(g))}</span></div>
     ${a.signal}${a.notes?`<div class="office-tools">${a.notes}</div>`:''}${info}${a.buttons}
     <div class="sectiontop history-title"><div><h3>${metricPeriod(g)}</h3>${range&&scopeCount(g)!==g.sources.length?`<small>За период выбрано ${scopeCount(g)}</small>`:''}</div>${why}</div>${sourceHistory(g)}
@@ -1744,7 +1746,7 @@ async function submitFile(){
       previous = k;
       const room=g.room?`<span class="room-name">${g.building?'ауд.':'Ауд.'} ${h(g.room)}</span>`:''
       const place2 = [h(g.building),room].filter(Boolean).join(', ')||h(g.category);
-      return section + `<button class="problemrow pr" data-group="${h(g.id)}" aria-pressed="${g.id === current}"><span><span class="problem-heading"><strong>${h(g.title)}</strong>${quickFilter==="incidents-only"?`<span class="case-status incident-state">${decisions.active(g)?"Сбой подтверждён":"Всплеск"}</span>`:problemStatus(g)}</span><span class="rowcontext">${place2}</span></span><span class="n" aria-label="${appealCount(scopeCount(g))}">${scopeCount(g)}</span></button>`;
+      return section + `<button class="problemrow pr" data-group="${h(g.id)}" aria-pressed="${g.id === current}"><span><span class="problem-heading"><strong>${h(g.title)}</strong>${quickFilter==="incidents-only"?`<span class="case-status incident-state">${decisions.active(g)?"Сбой подтверждён":"Всплеск"}</span>`:problemStatus(g)}</span><span class="rowcontext">${place2}</span>${office.dueControl(g,true)}</span><span class="n" aria-label="${appealCount(scopeCount(g))}">${scopeCount(g)}</span></button>`;
     }).join("") || '<p class="emptybox">Подходящих проблем нет. Измените фильтры или запрос.</p>';
   }
   function overview() {
@@ -1802,11 +1804,54 @@ async function submitFile(){
   function reportGroups(){
     return range?groups.map(g=>({...g,sources:inRange(g)})).filter(g=>g.sources.length):groups
   }
+  function topicChart(groups) {
+    const index=chartOrder==='issues'?0:1
+    const stats=topicCounts(groups).sort((a,b)=>b[1][index]-a[1][index])
+    const max=Math.max(1,...stats.map(([,counts])=>counts[index]))
+    const heading=(key,title)=>`<button type="button" data-order="${key}" aria-label="Сортировать по числу ${key==='issues'?'проблем':'обращений'}" aria-pressed="${chartOrder===key}">${title}${icon('down')}</button>`
+    return `<section class="topic-chart">
+      <h2>По темам</h2>
+      <div class="topic-row topic-sort"><span>Тема</span>${heading('issues','Проблемы')}${heading('appeals','Обращения')}</div>
+      ${stats.map(([topic,counts])=>`<button class="topic-row report-row" data-scope-topic="${h(topic)}">
+        <span>${h(topic)}</span><span class="meter"><i style="width:${100*counts[index]/max}%"></i></span>
+        ${counts.map((n,i)=>`<span class="topic-total"><span class="sr-only">${i?'Обращения':'Проблемы'} </span>${integer.format(n)}</span>`).join('')}
+      </button>`).join('')}
+    </section>`
+  }
+  function weeklyChart(weeks) {
+    if(!weeks.length)return ''
+    const max=Math.max(...weeks.map(([,w])=>w.count))
+    const year=weeks[0][0].slice(0,4)!==weeks.at(-1)[0].slice(0,4)
+    const label=new Intl.DateTimeFormat('ru-RU',{timeZone:'UTC',day:'numeric',month:'short',year:year?'numeric':undefined})
+    return `<section class="weekly"><h2>По неделям</h2>
+      <div class="week-row"><span>Начало недели</span><span>Проблемы</span><span>Обращения</span></div>
+      ${weeks.map(([date,w])=>`<div class="week-row">
+        <time datetime="${date}">${label.format(new Date(date))}</time>
+        <span>${w.cases.size}</span><strong>${w.count}</strong>
+        <span class="meter"><i style="width:${100*w.count/max}%"></i></span>
+      </div>`).join('')}
+    </section>`
+  }
+  function analyticsContent() {
+    const groups=reportGroups(),summary=office.insightState().section==='summary'
+    const period=range?periodControl():popTrigger('calendar',groups.length?periods():'Период')
+    const report=summary?decisions.report():null
+    let body
+    if(!groups.length)body=`<div class="empty-data">${range?'За этот период обращений нет':'Пока нет обращений'}
+      ${range?btn('cal-clear','Сбросить период'):''}</div>${service.solutions.length&&report?report.markup:''}`
+    else if(summary)body=`${metrics(groups)}<div class="report-columns">
+      ${topicChart(groups)}
+      <div class="report-side">${weeklyChart(report.weekly)}<section><h2>Отчёты и решения</h2>${report.markup}</section></div>
+      ${office.analytics(groups,reviews,roles,channels,statusNames)}
+    </div>`
+    else body=office.insights(groups)
+    return `<div class="report-toolbar">${office.insightTabs()}
+        <div class="report-range" role="group" aria-label="По дате поступления обращений">${service.me.admin?'':'<span>'+h(service.me.department)+'</span>'}${period}</div>
+      </div>${body}`
+  }
   function analyticsView() {
-    const groups=reportGroups()
-    const stats = topicCounts(groups).sort((a, b) => b[1][chartOrder === "issues" ? 0 : 1] - a[1][chartOrder === "issues" ? 0 : 1]), max = Math.max(1, ...stats.map((r) => Math.max(...r[1])));
-    const cell = (n, cls) => `<span class="measure ${cls}"><span class="bartrack"><i style="width:${100 * n / max}%"></i></span><b>${n}</b></span>`;
-    return heading("Аналитика", actionsTop()) + `<section class="analytic"><div class="report-range">${periodControl()}<span>${service.me.admin?'Все подразделения':h(service.me.department)}${range?'':' за весь период, '+periods()}</span></div>${groups.length?'':'<p class="emptybox">За этот период обращений нет</p>'}${metrics(groups)}${decisions.report().markup}<header class="chartheading"><h2>По темам</h2><div class="sectiontabs" aria-label="Сортировка тем"><button data-order="appeals" aria-pressed="${chartOrder === "appeals"}">По обращениям</button><button data-order="issues" aria-pressed="${chartOrder === "issues"}">По проблемам</button></div></header><div class="barhead"><span>Тема</span><span>Проблемы</span><span>Обращения</span></div>${stats.map(([t, [n, s]]) => `<button class="barrank" data-scope-topic="${h(t)}"><span>${h(t)}</span>${cell(n, "issues")}${cell(s, "appeals")}</button>`).join("")}</section>`+office.analytics(groups,reviews,roles,channels,statusNames);
+    return `<div class="analytics-page">${heading('Аналитика',actionsTop())}
+      <section class="analytic">${analyticsContent()}</section></div>`
   }
   function localSession(ended) {
     try {
@@ -1869,7 +1914,15 @@ async function submitFile(){
     log.scrollTop = log.scrollHeight;
     el("generalQ").focus();
   }
+  let nextDeadlineChange=Infinity
   function render() {
+    const now=Date.now()
+    nextDeadlineChange=Infinity
+    for(const r of Object.values(reviews)){
+      if(!r.dueAt||r.status==='done')continue
+      const due=Date.parse(r.dueAt)
+      if(due>now)nextDeadlineChange=Math.min(nextDeadlineChange,due-now>86400000?due-86400000:due)
+    }
     closePop();
     nav();
     document.title = (viewNames[page] || group().title) + " — UniPulse";
@@ -1902,8 +1955,14 @@ async function submitFile(){
   const routes = new Map();
   let routeId = 0;
   let nextRouteId = 1;
+  function openReports(){
+    return [...document.querySelectorAll('.analytics-page details[open]')].map(d=>d.querySelector('summary').textContent)
+  }
+  function restoreReports(labels){
+    for(const d of document.querySelectorAll('.analytics-page details'))d.open=labels.includes(d.querySelector('summary').textContent)
+  }
   function routeSnapshot() {
-    return {page, current, origin, originSource, selectedSource, historyCount, status, topic2, department, range, query, quickFilter, importSelection, appealQuery, appealPage, chartOrder, savedQueue, savedScroll, scroll:el("workspace").scrollTop, queue:el("choices")?.scrollTop || 0};
+    return {page, current, origin, originSource, selectedSource, historyCount, status, topic2, department, range, query, quickFilter, importSelection, appealQuery, appealPage, chartOrder, savedQueue, savedScroll, insight:office.insightState(), reports:openReports(), scroll:el("workspace").scrollTop, queue:el("choices")?.scrollTop || 0};
   }
   function rememberScreen() { routes.set(routeId, routeSnapshot()); }
   function pushScreen() {
@@ -1921,8 +1980,13 @@ async function submitFile(){
     if (el("modal").open) el("modal").close();
     resetChat();
     ({page,current,origin,originSource,selectedSource,historyCount,status,topic2,department,range,query,quickFilter,importSelection,appealQuery,appealPage,chartOrder,savedQueue,savedScroll} = next);
+    if(next.insight)office.restoreInsight(next.insight)
     if (!group()) { current = groups[0]?.id || ""; if(page === "detail") page = home; }
     render();
+    if(page==='analytics'){
+      restoreReports(next.reports)
+      document.querySelector('[data-inspect="'+CSS.escape(returnGroup)+'"],.case-report [data-case="'+CSS.escape(returnGroup)+'"]')?.focus({preventScroll:true})
+    }
     if (returnSource && page === "appeals") document.querySelector('[data-open-source="' + CSS.escape(returnSource) + '"]')?.focus({preventScroll:true});
     else if (returnGroup && page === home) document.querySelector('[data-group="' + CSS.escape(returnGroup) + '"]')?.focus({preventScroll:true});
     if (el("choices")) el("choices").scrollTop = next.queue;
@@ -2068,7 +2132,7 @@ async function submitFile(){
   }
   async function download() {
     if(service){
-      const journal=page==="appeals",items=journal?appealItems():page==="analytics"?reportGroups():filtered();
+      const journal=page==="appeals",items=journal?appealItems():page==="analytics"?office.exportGroups(reportGroups()):filtered();
       try{
         const res=await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:journal?"appeals":"issues",ids:items.map(item=>item.id),period:range})});
         if(res.status===401){location.reload();return}
@@ -2199,9 +2263,46 @@ async function submitFile(){
     if(b.closest('.other-actions'))el('modal').close()
     if(b.dataset.decision){decisions.click(b);return}
     if(b.dataset.work){office.change(group(),rec(group()),b.dataset.work,b.dataset.ticket);return}
+    if(b.dataset.inspect){
+      const target=groups.find(g=>g.id===b.dataset.inspect)
+      if(target)openDetail(target)
+      return
+    }
+    if(b.dataset.insight){
+      const key=b.dataset.insight,selected=office.insightState()
+      const value=b.hasAttribute('data-clear')||(['building','room','unit'].includes(key)&&selected[key]===b.dataset.key)?null:b.dataset.key
+      if(value===selected[key]&&key!=='more')return
+      const root=el('workspace'),prior=root.scrollTop,anchorY=b.getBoundingClientRect().top
+      office.selectInsight(key,value)
+      if(key==='section'){
+        root.querySelector('.analytic').innerHTML=analyticsContent()
+        root.scrollTop=0
+      }else{
+        const reports=openReports()
+        root.querySelector('.insight-content').outerHTML=office.insights(reportGroups())
+        restoreReports(reports)
+        root.scrollTop=prior
+      }
+      const target=[...root.querySelectorAll('[data-insight]')].find(x=>x.dataset.insight===key&&x.dataset.key===b.dataset.key)
+      let focus=target
+      if(key==='more')focus=root.querySelectorAll('[data-inspect]')[selected.limit]
+      if(key==='building'){
+        focus=value===null?[...root.querySelectorAll('[data-insight=building]')].find(x=>x.dataset.key===selected.building):root.querySelector('.insight-head button')
+        root.scrollTop=0
+      }
+      if(key==='unit'&&target)root.scrollTop+=target.getBoundingClientRect().top-anchorY
+      focus?.focus({preventScroll:true})
+      if(key==='more'||key==='building')focus?.scrollIntoView({block:'nearest'})
+      return
+    }
     if(b.dataset.axis){
+      if(b.getAttribute('aria-pressed')==='true')return
       office.setAxis(b.dataset.axis)
-      document.querySelector(".office-analytics").outerHTML=office.analytics(reportGroups(),reviews,roles,channels,statusNames)
+      const root=el('workspace'),chart=root.querySelector('.office-analytics')
+      // Keep the switch under the pointer when the new breakdown has fewer rows.
+      const visible=root.getBoundingClientRect().bottom-chart.getBoundingClientRect().top
+      chart.outerHTML=office.analytics(reportGroups(),reviews,roles,channels,statusNames)
+      root.querySelector('.office-analytics').style.minHeight=Math.max(0,visible-parseFloat(getComputedStyle(root).paddingBottom))+'px'
       document.querySelector('[data-axis="'+b.dataset.axis+'"]').focus({preventScroll:true})
       return
     }
@@ -2266,8 +2367,10 @@ async function submitFile(){
       return;
     }
     if (b.dataset.order) {
+      if(chartOrder===b.dataset.order)return
       chartOrder = b.dataset.order;
-      render();
+      document.querySelector('.topic-chart').outerHTML=topicChart(reportGroups())
+      document.querySelector('[data-order="'+chartOrder+'"]').focus({preventScroll:true})
       return;
     }
     if (b.dataset.pnum) {
@@ -2643,7 +2746,7 @@ async function submitFile(){
     try{
       const changed=await api('revision')
       if(changed.login!==service.me.login){location.replace('/');return}
-      if(changed.revision===old||chat||UniVoice.busy()||inFlight.size||el('modal').open||popup||importing)return
+      if((changed.revision===old&&Date.now()<nextDeadlineChange)||chat||UniVoice.busy()||inFlight.size||el('modal').open||popup||importing)return
       const fresh=await api('state')
       if(service.revision!==old||getSelection()?.isCollapsed===false||chat||UniVoice.busy()||inFlight.size||el('modal').open||popup||importing||document.activeElement?.matches('input,textarea'))return
       const scroll=el('workspace').scrollTop,queue=el('choices')?.scrollTop||0
@@ -2652,6 +2755,7 @@ async function submitFile(){
       const log=document.querySelector('.drawerlog')
       const chatScroll=log?.scrollTop
       const expanded=[...(log?.querySelectorAll('details')||[])].map(d=>d.open)
+      const reports=openReports()
       const focused=document.activeElement
       const focusedGroup=focused.dataset.group
       const work=focused.dataset.work
@@ -2662,12 +2766,15 @@ async function submitFile(){
       restoreTurns(fresh.turns)
       if(previous!==current&&page==='detail')page=home
       render()
+      if(page==='analytics')restoreReports(reports)
       if(previous===current){
         const thread=document.querySelector('#reading .threads')
         if(threads&&thread)thread.open=true
         if(el('reading'))el('reading').scrollTop=readingScroll
         if(threads?.querySelector('summary')===focused)thread?.querySelector('summary').focus({preventScroll:true})
-        if(work)document.querySelector('[data-work="'+CSS.escape(work)+'"][data-ticket="'+CSS.escape(ticket||'')+'"]')?.focus({preventScroll:true})
+        if(work)document.querySelector('[data-work="'+CSS.escape(work)+'"]'+(ticket?'[data-ticket="'+CSS.escape(ticket)+'"]':''))?.focus({preventScroll:true})
+        if(focused.dataset.insight)Array.from(document.querySelectorAll('[data-insight]')).find(el=>el.dataset.insight===focused.dataset.insight&&el.dataset.key===focused.dataset.key)?.focus({preventScroll:true})
+        if(focused.dataset.inspect)document.querySelector('[data-inspect="'+CSS.escape(focused.dataset.inspect)+'"]')?.focus({preventScroll:true})
         if(focusedGroup)document.querySelector('[data-group="'+CSS.escape(focusedGroup)+'"]')?.focus({preventScroll:true})
         if(el('choices'))el('choices').scrollTop=queue
       }

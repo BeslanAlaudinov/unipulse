@@ -86,6 +86,13 @@ function regroup(login:string,b:any,data:ReturnType<typeof workspace>,g:Incident
   replaceCases(ids,next,()=>{
     if(!second)db.prepare('DELETE FROM reviews WHERE id=?').run(other!.id)
     const changes:any={status:r.status||'new'}
+    // Keep the earliest commitment on merge and carry it to both parts on split.
+    if(second){
+      if(r.dueAt)writeReview(second.id,{},login,{status:'new',dueAt:r.dueAt})
+    }else{
+      const due=data.reviews[other!.id]?.dueAt
+      if(due&&(!r.dueAt||due<r.dueAt))changes.dueAt=due
+    }
     if(second&&r.status!=='working'&&r.status!=='sent'&&!r.classification)changes.to=''
     writeReview(main.id,r,login,changes)
     for(const ticket of tickets)message(ticket.id,'status',second?'Выделено в отдельную проблему. На разборе.':'Обращение присоединено к общей проблеме.')

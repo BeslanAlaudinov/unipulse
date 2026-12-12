@@ -1,12 +1,52 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtemp,rm} from 'node:fs/promises'
+import {mkdtemp,rm,readFile} from 'node:fs/promises'
+import {runInNewContext} from 'node:vm'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {spawn} from 'node:child_process'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import sharp from 'sharp'
+
+test('Аналитика по местам и срокам учитывает проблемы, часовой пояс и полноту дат',async()=>{
+  const window={}
+  runInNewContext(await readFile(new URL('./team.js',import.meta.url),'utf8'),{window})
+  const reviews={
+    a:{status:'done',dueAt:'2026-01-02T09:00:00Z',resolvedAt:'2026-01-02T09:00:00Z'},
+    b:{status:'done',dueAt:'2026-01-02T10:00:00Z',resolvedAt:'2026-01-02T11:00:00Z'},
+    c:{status:'done',at:'2026-01-04T10:00:00Z'},
+    d:{status:'working',dueAt:new Date(Date.now()-60000).toISOString()},
+    e:{status:'new',dueAt:new Date(Date.now()+3600000).toISOString()}
+  }
+  const ui=window.createWorkspaceTools({service:{me:{admin:true},reviews},h:String,icon:()=>''})
+  const groups=Object.keys(reviews).map(id=>({
+    id,title:id,start:Date.UTC(2026,0,2,11),ownerId:'D01',department:'Техника',
+    sources:[{building:id==='a'?'A':'B',room:'101'}]
+  }))
+  groups[0].sources.push({...groups[0].sources[0]}, {building:'',room:''})
+  ui.selectInsight('section','units')
+  const facts=ui.insights(groups)
+  assert.match(facts,/3 из 5 \(60%\)/)
+  assert.match(facts,/2 ч/)
+  assert.match(facts,/1 из 2/)
+  ui.selectInsight('section','map')
+  ui.selectInsight('building','A')
+  ui.selectInsight('room','101')
+  const map=ui.insights(groups)
+  assert.ok(!map.includes('Корпус не указан'))
+  assert.equal(ui.exportGroups(groups).length,1)
+  assert.equal(ui.exportGroups(groups)[0].id,'a')
+  // An empty period skips the chart render. Export must not reuse the previous room.
+  assert.equal(ui.exportGroups([]).length,0)
+  ui.selectInsight('section','dates')
+  for(const [key,id] of [['late','d'],['soon','e']]){
+    ui.selectInsight('when',key)
+    ui.insights(groups)
+    assert.equal(ui.exportGroups(groups).length,1)
+    assert.equal(ui.exportGroups(groups)[0].id,id)
+  }
+})
 
 test('Права, подача, общая проблема, переписка, подтверждения и передача',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'uni-access-'))
@@ -112,7 +152,17 @@ test('Права, подача, общая проблема, переписка,
   await review(staff,null,{status:'sent',to:'D12'},400)
   let r=await review(staff,null,{status:'working'})
   const view=await peer('state')
-  assert.deepEqual(view.permissionsById[issue],{statuses:[],assign:false,classify:false,question:false})
+  assert.deepEqual(view.permissionsById[issue],{statuses:[],assign:false,classify:false,question:false,deadline:false})
+  await review(peer,r.at,{action:'deadline',hours:4},403)
+  await review(staff,r.at,{action:'deadline',hours:-1},400)
+  await review(staff,r.at,{action:'deadline',hours:4,status:'done'},400)
+  const before=Date.now()
+  r=await review(staff,r.at,{action:'deadline',hours:4})
+  assert.ok(Date.parse(r.dueAt)>=before+14400000&&Date.parse(r.dueAt)<=Date.now()+14400000)
+  assert.equal(r.status,'working')
+  r=await review(admin,r.at,{action:'deadline',hours:null})
+  assert.equal(r.dueAt,null)
+  r=await review(staff,r.at,{action:'deadline',hours:72})
   for(const body of [{status:'new'},{status:'working'},{status:'working',assignee:'peer'},{status:'done',result:'Сменить статус'},{status:'sent',to:'D02',reason:'Передача'},{action:'question',ticket:id,text:'Запрос'}]){
     await review(peer,r.at,body,403)
   }
@@ -128,6 +178,9 @@ test('Права, подача, общая проблема, переписка,
   await change(admin,'split',{ids:['unknown']},400)
   await change(admin,'split',{revision:'outdated',ids:[second.id]},409)
   const detached=await change(admin,'split',{ids:[second.id]})
+  const copy=(await admin('state')).reviews[detached.created]
+  assert.equal(copy.dueAt,r.dueAt)
+  const earlier=await review(admin,copy.at,{id:detached.created,action:'deadline',hours:4})
   assert.equal((await teacher('my')).tickets[0].status,'new')
   assert.equal((await student('my')).tickets[0].status,'working')
   assert.equal((await staff('state')).groups.length,2)
@@ -137,6 +190,7 @@ test('Права, подача, общая проблема, переписка,
   assert.equal((await staff('state')).groups[0].sources.length,2)
   assert.equal((await sharp(await staff('photo?id='+id)).metadata()).format,'jpeg')
   r=(await admin('state')).reviews[issue]
+  assert.equal(r.dueAt,earlier.dueAt)
   await guest('subscriptions',{types:['Проекторы']})
   await guest('subscriptions',{types:['Документы']},400)
   await change(peer,'publish',{text:'Не работает проектор'},403)
@@ -155,6 +209,9 @@ test('Права, подача, общая проблема, переписка,
   assert.ok((await guest('my')).notices[0].ended)
   await review(staff,r.at,{status:'done'},400)
   r=await review(staff,r.at,{status:'done',result:'Замена кабеля'})
+  assert.equal(r.resolvedAt,r.at)
+  assert.equal(r.dueAt,earlier.dueAt)
+  await review(admin,r.at,{action:'deadline',hours:4},403)
   await change(staff,'remember',{text:'Заменили разъём и проверили изображение.'})
   assert.equal((await peer('state')).solutions.length,1)
   assert.equal((await other('state')).solutions.length,0)
@@ -166,9 +223,14 @@ test('Права, подача, общая проблема, переписка,
   const reopened=(await staff('state')).reviews[issue]
   assert.equal((await staff('state')).solutions.length,0)
   assert.equal(reopened.status,'new');assert.ok(reopened.reopened)
+  assert.equal(reopened.dueAt,null)
+  assert.equal(reopened.resolvedAt,null)
   assert.equal((await teacher('my')).tickets[0].confirmed,null)
   await review(staff,reopened.at,{status:'sent',to:'D02'},400)
-  await review(staff,reopened.at,{status:'sent',to:'D02',reason:'Проверить розетку'})
+  const routed=await review(staff,reopened.at,{action:'deadline',hours:24})
+  await review(staff,routed.at,{status:'sent',to:'D02',reason:'Проверить розетку'})
+  assert.equal((await other('state')).reviews[issue].dueAt,routed.dueAt)
+  assert.equal((await staff('state')).reviews[issue],undefined)
   assert.equal((await staff('state')).turns.length,0)
   await staff('chat/selection?id='+chat.selection.id+'&page=1',undefined,404)
   assert.equal((await other('state')).groups[0].type,'Проекторы')

@@ -40,11 +40,21 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
  const option=(value,name,selected)=>'<button type="button" data-pick="'+h(value)+'" aria-pressed="'+selected+'"><span>'+h(name)+'</span><svg viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></svg></button>'
  function change(g,review,action,ticket){
    const can=policy(g)
-   if(action==='assign'?!can.assign:action==='question'?!can.question:action==='classify'?!can.classify:!can.statuses.includes(action==='take'?'working':action))return
+   if(action==='deadline'?!can.deadline:action==='assign'?!can.assign:action==='question'?!can.question:action==='classify'?!can.classify:!can.statuses.includes(action==='take'?'working':action))return
    let title='',content='',submit='',body={},value='',field=''
    let previousType=''
    const input=(key,label)=>'<label>'+label+'<textarea name="'+key+'" required maxlength="1200"></textarea></label>'
    switch(action){
+    case 'deadline':{
+      title='Срок решения';submit='Сохранить';field='hours'
+      const periods=[[4,'4 часа'],[24,'1 день'],[72,'3 дня'],[168,'7 дней'],[336,'14 дней'],[720,'30 дней']]
+      if(review.dueAt)periods.push([0,'Снять срок'])
+      const now=Date.now()
+      content=(review.dueAt?'<p>Текущий срок — '+dueDate(review.dueAt)+'</p>':'')+
+        '<p class="insight-note">От момента сохранения, включая выходные. Время московское.</p><div class="office-options deadline-options">'+
+        periods.map(([n,t])=>option(String(n),n?t+' — до '+dueDate(now+n*3600000):t,false)).join('')+'</div>'
+      body.action=action;break
+    }
     case 'sent':
       title='Передать проблему';submit='Передать';field='to'
       const allowCurrent=me.admin&&(!review.status||review.status==='new')
@@ -74,7 +84,7 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
       title='Вернуть на разбор?';submit='Вернуть на разбор';body.status='new';break
     default:return
    }
-   if(field)content='<input type="search" class="office-search" aria-label="Поиск по списку" placeholder="Поиск"><p class="no-options" hidden>Ничего не найдено</p>'+content
+   if(field&&field!=='hours')content='<input type="search" class="office-search" aria-label="Поиск по списку" placeholder="Поиск"><p class="no-options" hidden>Ничего не найдено</p>'+content
    openModal(title,g.title,'<form id="workForm" class="state-panel">'+content+'<p class="file-error" role="alert" hidden></p><div class="actions">'+btn('close','Отмена')+'<button type="submit" class="'+(action==='done'?'quiet finish-confirm':'primary-action')+'">'+submit+'</button></div></form>')
    const form=el('workForm'),confirm=form.querySelector('[type=submit]')
    const search=form.querySelector('input[type=search]')
@@ -131,7 +141,7 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
      const input=form.querySelector('textarea')
      if(input)input.readOnly=true
      try{
-       if(field)body[field]=value
+       if(field)body[field]=field==='hours'?(Number(value)||null):value
        await api('reviews',{...body,...Object.fromEntries(new FormData(form)),expected:review.at||null,id:g.id})
        if(!form.isConnected)return
        dialog.close()
@@ -147,12 +157,12 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
        if(input)input.readOnly=false
      }
    }
-   ;(search||form.querySelector('textarea:enabled')||confirm).focus()
+   ;(search||form.querySelector('textarea:enabled')||options[0]||confirm).focus()
    form.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
  }
- let metric='type'
  const axes={type:'Типы',status:'Статусы',channel:'Каналы',role:'Заявители'}
  function analytics(groups,reviews,roles,channels,statusNames){
+   const metric=view.axis
    const counts=new Map()
    const count=(label,n=1)=>counts.set(label,(counts.get(label)||0)+n)
    for(const g of groups){
@@ -163,7 +173,188 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
    const rows=[...counts].sort((a,b)=>b[1]-a[1])
    const max=rows[0]?.[1]||1
    const tabs=Object.entries(axes).map(([k,t])=>'<button data-axis="'+k+'" aria-pressed="'+(k===metric)+'">'+t+'</button>').join('')
-   return '<section class="office-analytics"><h2>'+(metric==='status'?'Проблемы по статусам':'Распределение обращений')+'</h2><div class="sectiontabs">'+tabs+'</div>'+rows.map(([t,n])=>'<div class="office-bar"><span>'+h(t)+'</span><div><i style="width:'+100*n/max+'%"></i></div><strong>'+n+'</strong></div>').join('')+'</section>'
+   const row=([t,n])=>`<div class="office-bar"><span>${h(t)}</span><span class="meter"><i style="width:${100*n/max}%"></i></span><strong>${n}</strong></div>`
+   return `<section class="office-analytics">
+     <header class="breakdown-head"><h2>${metric==='status'?'Проблемы по статусам':'Распределение обращений'}</h2>
+       <div class="insight-tabs" role="group" aria-label="Группировка">${tabs}</div></header>
+     ${rows.slice(0,8).map(row).join('')}
+     ${rows.length>8?`<details class="more-values"><summary><span>Показать ещё ${rows.length-8}</span><span>Свернуть</span></summary>${rows.slice(8).map(row).join('')}</details>`:''}
+   </section>`
  }
- return {tools,change,analytics,setAxis:key=>{metric=key}}
+ const hour=3600000
+ const dateFormat=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
+ const dueDate=value=>dateFormat.format(new Date(value))
+ const clock='<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+ function timing(r,now=Date.now()){
+   const due=Date.parse(r.dueAt)
+   if(!Number.isFinite(due))return 'none'
+   if(r.status==='done'){
+     const end=Date.parse(r.resolvedAt)
+     return !Number.isFinite(end)?'unknown':end<=due?'met':'missed'
+   }
+   return due<=now?'late':due-now<=24*hour?'soon':'later'
+ }
+ const timeLabels={none:'Назначить срок',late:'Просрочено',soon:'В ближайшие сутки',later:'Срок',met:'Решено в срок',missed:'Решено с опозданием',unknown:'Срок'}
+ function dueControl(g,compact=false){
+   const r=service.reviews[g.id]||{},state=timing(r)
+   if(compact)return ['late','soon'].includes(state)?'<span class="time-mark" data-timing="'+state+'">'+timeLabels[state]+'</span>':''
+   const edit=policy(g).deadline
+   if(!edit&&state==='none')return ''
+   const value=timeLabels[state]+(state==='none'?'':' — '+dueDate(r.dueAt)+' МСК')
+   const caption=clock+'<span>'+value+'</span>'
+   const attrs=' class="due-control" data-timing="'+state+'"'
+   return edit?'<button type="button" data-work="deadline"'+attrs+' aria-label="'+(state==='none'?'':'Изменить срок. ')+value+'">'+caption+icon('down')+'</button>':'<span'+attrs+'>'+caption+'</span>'
+ }
+ const sections={summary:'Сводка',map:'Карта',units:'Эффективность',dates:'Сроки'}
+ let view={section:'summary',axis:'type',building:null,room:null,unit:null,when:'open',limit:20}
+ const insightState=()=>({...view})
+ function selectInsight(key,value){
+   if(key==='more'){view.limit+=20;return}
+   view.limit=20
+   if(key==='building')view.room=null
+   view[key]=value
+ }
+ function insightTabs(){
+   return '<div class="insight-tabs" role="group" aria-label="Раздел аналитики">'+Object.entries(sections).map(([k,label])=>
+     '<button type="button" data-insight="section" data-key="'+k+'" aria-pressed="'+(view.section===k)+'">'+label+'</button>').join('')+'</div>'
+ }
+ let exportSelection=null
+ function issueRows(items,heading,empty){
+   exportSelection=items.map(x=>x.g)
+   if(!items.length)return '<p class="insight-note empty-data" role="status">'+h(empty||'Нет проблем')+'</p>'
+   const more=items.length>view.limit?'<button class="quiet" data-insight="more">Показать ещё '+Math.min(items.length-view.limit,20)+'</button>':''
+   const firstUndated=view.section==='dates'?items.findIndex(x=>x.state==='none'):-1
+   const rows=items.slice(0,view.limit).map(({g,r,state},index)=>{
+     const status=({done:'Решена',new:'На разборе',sent:'Передана',working:'В работе'})[r.status||'new']
+     const showLocation=view.section!=='map'
+     const location=[showLocation&&g.building,(showLocation||view.room===null)&&g.room?'ауд. '+g.room:''].filter(Boolean).join(', ')
+     const sub=[location||(!g.building&&g.category),view.section!=='units'&&g.department,r.assignee].filter(Boolean)
+     const timingLabel=view.section==='dates'&&view.when===state?'':timeLabels[state]+' — '
+     const groupLabel=firstUndated>0&&index===firstUndated?'<h3>Без срока</h3>':''
+     const deadline=state==='none'?'':`<span data-timing="${state}">${timingLabel}${dueDate(r.dueAt)} МСК</span>`
+     return groupLabel+`<button type="button" class="report-row" data-inspect="${h(g.id)}">
+       <span class="issue-name"><strong>${h(g.title)}</strong>${sub.length?'<span>'+h(sub.join(' — '))+'</span>':''}</span>
+       <span class="issue-state"><span class="case-status">${status}</span>${deadline}</span>${icon('next')}
+     </button>`
+   }).join('')
+   return `<section class="insight-list" aria-label="${h(heading)}">${rows}${more}</section>`
+ }
+ function bucket(map,key,item){
+   if(!map.has(key))map.set(key,new Set())
+   map.get(key).add(item)
+ }
+ const unresolved=items=>items.filter(x=>x.r.status!=='done').length
+ const locationCount=(open,total)=>open===total?String(open):open+' из '+total
+ function tiles(map,field){
+   const rows=Array.from(map,([key,set])=>({key,open:unresolved([...set]),total:set.size}))
+   const rooms=field==='room'
+   const peak=rows.reduce((max,row)=>row.key?Math.max(max,row.open):max,1)
+   rows.sort((a,b)=>!a.key-!b.key||(rooms?0:b.open-a.open)||a.key.localeCompare(b.key,'ru',{numeric:true}))
+   return rows.map(({key,open,total})=>{
+     const title=rooms?(key?'Ауд. '+key:'Без аудитории'):(key||'Корпус не указан')
+     if(rooms)return `<button type="button" data-insight="room" data-key="${h(key)}" aria-pressed="${view.room===key}">${h(title)} <span>${locationCount(open,total)}</span></button>`
+     return `<button type="button" data-insight="building" data-key="${h(key)}">
+       <span class="place-name"><strong>${h(title)}</strong>${icon('next')}</span>
+       <span class="place-count"><b>${open}</b> ${open===total?'':`<span>Всего ${total}</span>`}</span>
+       ${key?`<span class="meter"><i style="width:${100*open/peak}%"></i></span>`:''}
+     </button>`
+   }).join('')
+ }
+ function mapView(items){
+   const blocks=new Map(),rooms=new Map()
+   for(const item of items){
+     const sites=new Map()
+     for(const source of item.g.sources){
+       const building=(source.building||'').trim()
+       const room=(source.room||'').trim()
+       bucket(sites,building,room)
+     }
+     // Missing details in a duplicate message are not another location.
+     if(sites.size>1)sites.delete('')
+     for(const [building,numbers] of sites){
+       bucket(blocks,building,item)
+       if(building!==view.building)continue
+       if(numbers.size>1)numbers.delete('')
+       for(const room of numbers)bucket(rooms,room,item)
+     }
+   }
+   if(!blocks.has(view.building))view.building=view.room=null
+   if(!rooms.has(view.room))view.room=null
+   if(view.building===null)return `<h2>Открытые проблемы по корпусам</h2><div class="place-grid">${tiles(blocks,'building')}</div>`
+   const building=blocks.get(view.building)
+   let result=`<div class="insight-head"><button class="quiet" data-insight="building" data-clear>${icon('prev')}Все корпуса</button>
+     <h2>${h(view.building||'Корпус не указан')}</h2></div>`
+   if(rooms.size>1||!rooms.has('')){
+     result+=`<h3>Открытые проблемы по аудиториям</h3><div class="room-choices" role="group" aria-label="Аудитории">
+       <button data-insight="room" data-clear aria-pressed="${view.room===null}">Все <span>${locationCount(unresolved([...building]),building.size)}</span></button>
+       ${tiles(rooms,'room')}</div>`
+   }
+   const matches=[...(rooms.get(view.room)||blocks.get(view.building))]
+   matches.sort((a,b)=>Number(a.r.status==='done')-Number(b.r.status==='done')||b.g.end-a.g.end)
+   return result+issueRows(matches,'Проблемы по месту')
+ }
+ function duration(ms){
+   if(ms<60000)return 'Меньше минуты'
+   const minutes=Math.round(ms/60000),days=Math.floor(minutes/1440),hours=Math.floor(minutes/60)%24
+   return [days&&days+' дн.',hours&&hours+' ч',!days&&minutes%60&&minutes%60+' мин'].filter(Boolean).join(' ')
+ }
+ const columns=['Решено','Медиана решения','В срок','Просрочено']
+ function performance(items){
+   const done=items.filter(x=>x.r.status==='done')
+   // Source dates use the campus wall clock stored as UTC. Workflow events are actual UTC.
+   const times=done.filter(x=>Number.isFinite(x.g.start)).map(x=>Date.parse(x.r.resolvedAt)-(x.g.start-3*hour)).filter(t=>t>=0).sort((a,b)=>a-b)
+   const n=times.length,median=n?duration((times[(n-1)>>1]+times[n>>1])/2):'—'
+   const met=done.filter(x=>x.state==='met').length,tracked=met+done.filter(x=>x.state==='missed').length
+   const rate=Math.round(done.length/items.length*100)
+   const late=items.filter(x=>x.state==='late').length
+   const values=[done.length+' из '+items.length+(done.length?' ('+rate+'%)':''),median,tracked?met+' из '+tracked:'—',late]
+   return values.map((value,i)=>`<span class="unit-value"${i===3&&late?' data-timing="late"':''}>
+     <span class="fact-name">${columns[i]}</span><strong>${value}</strong>
+     ${i===0&&done.length?`<span class="meter"><i style="width:${rate}%"></i></span>`:''}
+   </span>`).join('')
+ }
+ function unitsView(items){
+   const units=new Map()
+   for(const item of items)bucket(units,item.g.ownerId||'',item)
+   if(!units.has(view.unit))view.unit=null
+   const sorted=[...units].sort((a,b)=>b[1].size-a[1].size)
+   let result=`<div class="unit-title"><h2>Эффективность подразделений</h2>
+     <details class="method"><summary>Как считаем ${icon('down')}</summary>
+       <p>Проблемы относятся к текущему подразделению. Медиану считаем от первого обращения до закрытия. В столбец «В срок» попадают решённые проблемы с известными сроком и датой закрытия. Прочерк означает, что данных нет.</p>
+     </details></div>
+     <div class="unit-grid unit-header" aria-hidden="true"><span>Подразделение</span>${columns.map(name=>'<span>'+name+'</span>').join('')}</div>`
+   if(me.admin&&units.size>1)result+='<div class="unit-grid unit-all"><strong>Всего</strong>'+performance(items)+'</div>'
+   for(const [key,set] of sorted){
+     const list=[...set],label=key?list[0].g.department:'Подразделение не назначено'
+     const selected=view.unit===key
+     result+=`<section class="unit-block">
+       <button class="unit-grid report-row" data-insight="unit" data-key="${h(key)}" aria-expanded="${selected}">
+         <strong>${h(label)}</strong>${performance(list)}${icon('down')}
+       </button>${selected?issueRows(list,label):''}</section>`
+   }
+   return result
+ }
+ function datesView(items){
+   const open=items.filter(x=>x.r.status!=='done')
+   const choices={open:'Все открытые',late:'Просрочены',soon:'В течение суток',later:'Позже',none:'Без срока'}
+   const result=`<h2>Сроки решения</h2><div class="date-buckets" role="group" aria-label="Срок решения">${Object.entries(choices).map(([key,title])=>{
+     const count=key==='open'?open.length:open.filter(x=>x.state===key).length
+     return `<button data-insight="when" data-key="${key}" aria-pressed="${key===view.when}">${title} <strong${key==='late'&&count?' data-timing="late"':''}>${count}</strong></button>`
+   }).join('')}</div>`
+   const byDeadline=x=>x.state==='none'?Infinity:Date.parse(x.r.dueAt)
+   const list=open.filter(x=>view.when==='open'||x.state===view.when).sort((a,b)=>byDeadline(a)-byDeadline(b)||b.g.end-a.g.end)
+   return result+issueRows(list,choices[view.when],open.length?'Нет проблем с таким сроком':'Все проблемы решены')
+ }
+ function insights(groups){
+   exportSelection=null
+   if(!groups.length)return ''
+   const now=Date.now()
+   const items=groups.map(g=>{const r=service.reviews[g.id]||{};return {g,r,state:timing(r,now)}})
+   const body={map:mapView,dates:datesView,units:unitsView}[view.section](items)
+   return '<div class="insight-content">'+body+'</div>'
+ }
+ function exportGroups(groups){
+   return !groups.length||view.section==='summary'||!exportSelection?groups:exportSelection
+ }
+ return {tools,change,analytics,setAxis:key=>{view.axis=key},dueControl,insightTabs,insights,selectInsight,insightState,restoreInsight:state=>{view={...state}},exportGroups}
 }
