@@ -11,16 +11,16 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
    if(tickets.some(t=>t.interrupted))parts.push('<p class="return-label">Проблема мешает провести занятие</p>')
    const allowed=status=>can.statuses.includes(status)
    const extra=[]
-   let primary=''
+   let primary='',finish=''
    if(allowed('working'))primary=trigger('Взять в работу','take','',true)
    if(allowed('done')&&!service.alerts.some(a=>a.id===g.id)){
-     const done=trigger('Завершить работу','done','',!primary)
-     if(primary)extra.push(done)
+     const done=trigger('Завершить работу','done')
+     if(primary)finish=done
      else primary=done
    }
    const transfer=allowed('sent')?trigger(r.status==='sent'?'Передать дальше':'Передать','sent'):''
-   if(can.assign&&service.team.some(a=>a.unit===g.ownerId&&a.login!==r.assignee&&a.login!==me.login))extra.push(trigger('Назначить','assign'))
-   if(can.classify)extra.push(trigger('Изменить тип','classify'))
+   if(can.assign&&service.team.some(a=>a.unit===g.ownerId&&a.login!==r.assignee&&a.login!==me.login))extra.push(trigger('Назначить исполнителя','assign'))
+   if(can.classify)extra.push(trigger('Изменить тип проблемы','classify'))
    if(allowed('new')){
      const reopen=trigger('Вернуть на разбор','new','',r.status==='done')
      if(r.status==='done')primary=reopen
@@ -35,7 +35,7 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
        (can.question?trigger('Запросить уточнение','question',t.id):'')+'</div>').join('')
      parts.push('<details class="threads"><summary>Связь с заявителями ('+tickets.length+')</summary>'+list+'</details>')
    }
-   return {primary,transfer,extra,notes:parts.join('')}
+   return {primary,transfer,extra,finish,notes:parts.join('')}
  }
  const option=(value,name,selected)=>'<button type="button" data-pick="'+h(value)+'" aria-pressed="'+selected+'"><span>'+h(name)+'</span><svg viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></svg></button>'
  function change(g,review,action,ticket){
@@ -75,7 +75,7 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
     default:return
    }
    if(field)content='<input type="search" class="office-search" aria-label="Поиск по списку" placeholder="Поиск"><p class="no-options" hidden>Ничего не найдено</p>'+content
-   openModal(title,g.title,'<form id="workForm" class="state-panel">'+content+'<p class="file-error" role="alert" hidden></p><div class="actions">'+btn('close','Отмена')+'<button type="submit" class="primary-action">'+submit+'</button></div></form>')
+   openModal(title,g.title,'<form id="workForm" class="state-panel">'+content+'<p class="file-error" role="alert" hidden></p><div class="actions">'+btn('close','Отмена')+'<button type="submit" class="'+(action==='done'?'quiet finish-confirm':'primary-action')+'">'+submit+'</button></div></form>')
    const form=el('workForm'),confirm=form.querySelector('[type=submit]')
    const search=form.querySelector('input[type=search]')
    const options=[...form.querySelectorAll('[data-pick]')]

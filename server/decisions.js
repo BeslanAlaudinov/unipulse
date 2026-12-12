@@ -177,7 +177,7 @@ window.createDecisionTools=({service,h,api,el,openModal,notify,update,go,reportG
    dialog(g,key,meta[0],line(meta[1])+(['remember','publish'].includes(key)?'<textarea minlength="5" required maxlength="500" aria-label="Текст"></textarea>':''),meta[2])
  }
  function editButton(g){
-   return service.me.admin&&status(g)!=='done'&&!active(g)?action('edit','Состав группы',g.id):''
+   return service.me.admin&&status(g)!=='done'&&!active(g)?action('edit',g.sources.length>1?'Объединить или разделить':'Объединить проблемы',g.id):''
  }
  return {incident,active,card,report,click,editButton}
 }

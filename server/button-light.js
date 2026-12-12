@@ -7,33 +7,46 @@
  const ctx=canvas.getContext('2d');
  const wrap=n=>n-Math.floor(n),clamp=n=>Math.min(1,Math.max(0,n)),smooth=n=>{n=clamp(n);return n*n*(3-2*n)},delta=n=>n-Math.round(n);
  let texture,frame=0,last=0,level=0,press=0,spot=0,rest=0,halfW,halfH,ratio,active=false;
- let pixels,phase,edge,localX,localY,glow,polyLength,quarter,flat;
+ let pixels,phase,edge,localX,localY,glow,polyLength,quarter,flatX,flatY,radius,arc;
  function position(x,y){
    const ax=Math.abs(x),ay=Math.abs(y);
-   let dist=ax>flat?Math.atan2(ay,ax-flat)*halfH:quarter-Math.min(flat,ax);
+   // Distance along a quadrant, from the right edge to the top centre.
+   const dx=ax-flatX,dy=ay-flatY;
+   let dist;
+   if(dx>0&&dy>0)dist=flatY+radius*Math.atan2(dy,dx);
+   else dist=dx>dy?ay:quarter-ax;
    if(x<0)dist=y>=0?2*quarter-dist:2*quarter+dist;else if(y<0)dist=4*quarter-dist;
    return wrap(dist/polyLength);
  }
  function perimeter(t){
    let s=wrap(t)*polyLength,sx=1,sy=1;
    if(s>3*quarter){s=polyLength-s;sy=-1}else if(s>2*quarter){s-=2*quarter;sx=sy=-1}else if(s>quarter){s=2*quarter-s;sx=-1}
-   const arc=Math.PI*halfH/2;
-   return s<=arc?[sx*(flat+halfH*Math.cos(s/halfH)),sy*halfH*Math.sin(s/halfH)]:[sx*(flat-(s-arc)),sy*halfH];
+   if(s<=flatY)return [sx*halfW,sy*s];
+   if(s>=flatY+arc)return [sx*(quarter-s),sy*halfH];
+   const angle=(s-flatY)/radius;
+   return [sx*(flatX+radius*Math.cos(angle)),sy*(flatY+radius*Math.sin(angle))];
  }
- function geometry(){
-   if(!target||!target.offsetWidth)return;
-   halfW=target.offsetWidth/2;halfH=target.offsetHeight/2;flat=halfW-halfH;quarter=flat+Math.PI*halfH/2;polyLength=4*quarter;
+ function geometry([entry]){
+   const box=entry.borderBoxSize[0];
+   if(!box.inlineSize||!box.blockSize)return;
+   halfW=box.inlineSize/2;halfH=box.blockSize/2;
+   const corner=getComputedStyle(target).borderTopLeftRadius;
+   const limit=Math.min(halfW,halfH);
+   radius=Math.min(limit,parseFloat(corner)*(corner.endsWith('%')?limit/50:1));
+   flatX=halfW-radius;flatY=halfH-radius;arc=Math.PI*radius/2;
+   quarter=flatX+arc+flatY;polyLength=4*quarter;
    ratio=Math.min(window.devicePixelRatio||1,3);
    canvas.width=Math.round((2*halfW+48)*ratio);canvas.height=Math.round((2*halfH+48)*ratio);
    texture=ctx.createImageData(canvas.width,canvas.height);const size=canvas.width*canvas.height;
    phase=new Float32Array(size);edge=new Float32Array(size);glow=new Float32Array(size);localX=new Float32Array(size);localY=new Float32Array(size);pixels=[];
    for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
      const px=(x+.5)/ratio-halfW-24,py=halfH+24-(y+.5)/ratio;
-     const dist=Math.hypot(Math.max(0,Math.abs(px)-flat),py)-halfH;
+     const dx=Math.abs(px)-flatX,dy=Math.abs(py)-flatY;
+     const dist=Math.hypot(Math.max(0,dx),Math.max(0,dy))+Math.min(0,Math.max(dx,dy))-radius;
      if(dist>22)continue;
      const i=y*canvas.width+x;pixels.push(i);phase[i]=position(px,py);edge[i]=dist*ratio;localX[i]=px;localY[i]=py;glow[i]=Math.exp(-Math.abs(dist+.5)/5);
    }
-   rest=position(-(flat+halfH*Math.SQRT1_2),halfH*Math.SQRT1_2);spot=rest;wake();
+   rest=position(-(flatX+radius*Math.SQRT1_2),flatY+radius*Math.SQRT1_2);spot=rest;wake();
  }
  function draw(){
    const data=texture.data,[hx,hy]=perimeter(spot),r=Math.hypot(hx,hy)||1,factor=1-Math.min(halfH*.35,r)/r,entryX=hx*factor,entryY=hy*factor;
@@ -66,7 +79,7 @@
  function wake(){if(active&&!frame)frame=requestAnimationFrame(tick)}
  const size=new ResizeObserver(geometry),visible=new IntersectionObserver(entries=>{for(const e of entries)if(e.target===target){active=e.isIntersecting;wake()}});
  target.append(canvas);
- size.observe(target);visible.observe(target);
+ size.observe(target,{box:"border-box"});visible.observe(target);
  return {wake,press(){press=1;wake()},dispose(){size.disconnect();visible.disconnect();cancelAnimationFrame(frame);canvas.remove()}};
  }
  function attach(){

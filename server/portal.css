@@ -15,8 +15,7 @@ aside nav{display:grid;gap:4px}
 aside :is(a,button):focus-visible{background:#e2e2e6}
 aside :is(a,button){justify-content:start;padding:12px;background:transparent;border-radius:12px;gap:12px;flex-shrink:0}
 aside .current{background:#efeff0;font-weight:600}
-aside .space{margin-top:auto;padding:16px 12px;color:#666670;font-size:14px;overflow-wrap:anywhere}
-aside button.exitbutton{justify-content:center;border-radius:var(--action-radius)}
+aside button.exitbutton{margin-top:auto;justify-content:center;border-radius:var(--action-radius)}
 .wrap{max-width:1080px;margin:auto}
 header,.row,.actions,.meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header,.row{justify-content:space-between}
@@ -82,7 +81,7 @@ dialog .close{padding:8px;min-width:40px}
 @media(max-width:760px){
  body{display:flex;flex-direction:column-reverse;height:100dvh;padding:0}
  aside{flex:none;display:flex;flex-direction:row;align-items:stretch;gap:0;overflow:auto;padding:4px 4px max(4px,env(safe-area-inset-bottom))}
- aside strong,aside .space{display:none}
+ aside strong{display:none}
  aside :is(a,button,button.exitbutton){flex:1 0 auto;justify-content:center;flex-direction:column;gap:4px;font-size:12px;min-width:64px;max-width:140px;padding:8px 4px;border-radius:16px}
  main{flex:1}
  header{gap:16px;margin-bottom:20px}.card,dialog{padding:20px 16px}
@@ -103,7 +102,7 @@ a.ticket-photo{width:fit-content;padding:0;display:block}
 .ticket summary:after{content:"";width:6px;height:6px;transform:rotate(45deg);border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor}
 .ticket details[open] summary:after{transform:rotate(225deg)}
 .entry .meta{gap:4px 12px}
-@media(min-width:761px) and (max-width:940px){aside .space,aside .rail-section,aside strong{margin-inline:0;padding-inline:8px}}
+@media(min-width:761px) and (max-width:940px){aside .rail-section,aside strong{margin-inline:0;padding-inline:8px}}
 #rail button.exitbutton{font-size:14px}
 @media(max-width:760px){#rail button.exitbutton{font-size:12px}}
 

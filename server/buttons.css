@@ -336,6 +336,21 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .app-actions { display: grid; gap: 8px; }
 .app-actions button { justify-content: flex-start; }
 button:is([data-act="confirm-logout"],.quiet[data-act="logout"]) { color: var(--action-danger); background: rgb(211 46 48 / 5%); }
+dialog:has(.logout-actions) { width: min(360px, calc(100% - 24px)); }
+dialog .actions.logout-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+dialog .logout-actions button { min-width: 0; min-height: 44px; justify-content: center; }
+@media (max-width: 350px) {
+  dialog:has(.logout-actions) #modalHeading { font-size: 20px; }
+}
+dialog .logout-actions :is([data-act="logout"],.danger):is(:hover,:focus-visible) {
+  background: rgb(211 46 48 / 12%);
+  color: #b22c27;
+}
 @media (prefers-reduced-motion: reduce) {
   button.primary-action, button.exitbutton, button[data-act="reset"], button[data-act="cal-clear"] { transition: none; }
 }

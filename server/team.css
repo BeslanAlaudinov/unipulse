@@ -83,7 +83,7 @@ a.ticket-photo{width:fit-content;padding:0;display:block}
 #reading .ask-assistant{padding:10px 16px}
 #choices .pr>span:first-child{min-width:0;overflow-wrap:anywhere}
 #choices .pr .rowcontext{white-space:normal}
-.report-range,.presets,.sheet-date{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.report-range,.presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .report-range{margin:0 0 20px;font-size:14px;color:#62626c;gap:16px}
 .presets{gap:4px;margin-bottom:12px}
 .presets button{border-radius:12px;font-size:13px;min-height:36px;padding:8px;background:#f2f2f3}
@@ -94,10 +94,12 @@ a.ticket-photo{width:fit-content;padding:0;display:block}
 .clip-row .remove-clip{display:grid;place-items:center;min-width:36px;min-height:36px;background:#ededee;border-radius:16px}
 .clip-row .remove-clip:is(:hover,:focus-visible){background:#dddde2}
 .clip-row .remove-clip svg{height:16px;width:16px}
-#mobileFilters{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#mobileFilters{display:grid;gap:2px;min-width:0;grid-template-columns:minmax(0,1fr)}
 #mobileFilters .popwrap{min-width:0;flex:1}
-#mobileFilters [data-pop]{width:100%;justify-content:space-between;text-align:left;white-space:normal}
-#mobileFilters .actions{margin-top:8px;gap:8px;justify-content:flex-end}
+#mobileFilters [data-pop]{width:100%;min-height:44px;padding:12px 16px;justify-content:space-between;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#mobileFilters [data-pop] svg{flex:none}
+#mobileFilters .date-clear{width:44px}
+#mobileFilters .actions{margin-top:18px;gap:8px;justify-content:flex-end}
 .pop.pop-calendar{overflow-y:auto;max-height:calc(100dvh - 16px)}
 #modal .pop{z-index:10}
 @media(max-width:760px),(max-width:960px) and (max-height:500px){
@@ -237,15 +239,31 @@ a.ticket-photo{width:fit-content;padding:0;display:block}
  #reading .source .tags{margin-right:-16px}
 }
 #reading [data-act=more-history]{margin-block:4px}
-#modal:has(.other-actions){width:min(360px,calc(100vw - 28px))}
-#modal #dialogBody:has(.other-actions){padding:28px;gap:24px}
-#modal .other-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:start}
-#modal .other-actions button{padding:12px 16px;min-height:44px;max-width:100%;white-space:normal;background:#f4f4f5;color:#141416;justify-content:center}
+#modal:has(#mobileFilters){width:min(380px,calc(100vw - 28px))}
+#modal:has(.other-actions){width:max-content;min-width:min(360px,100%);max-width:calc(100vw - 28px)}
+#modal #dialogBody:has(.other-actions,#mobileFilters,.logout-actions){padding:28px;gap:24px}
+#modal:has(.other-actions) .dialoghead{contain:inline-size;overflow-wrap:anywhere}
+#modal .other-actions{display:flex;gap:8px;align-items:stretch}
+#modal .other-actions button{padding:12px 16px;min-height:44px;max-width:100%;white-space:normal;justify-content:center;text-wrap:balance}
+#modal .other-actions button:only-child{width:100%}
+#modal .other-actions button:not([data-work=done]):is(:hover,:focus-visible){background:var(--action-hover)}
+#modal .other-actions button+[data-work=done]{position:relative;margin-left:24px}
+#modal .other-actions button+[data-work=done]::before{content:"";position:absolute;left:-16px;top:8px;bottom:8px;width:1px;background:var(--rule)}
+:is(#reading,#modal) button[data-work=done]{color:#b22c27;background:rgb(211 46 48 / 6%)}
+:is(#reading,#modal) button[data-work=done]:is(:hover,:focus-visible){background:rgb(211 46 48 / 13%)}
+#workForm .finish-confirm:enabled{color:white;background:var(--action-danger)}
+#workForm .finish-confirm:enabled:is(:hover,:focus-visible){background:#b22c27}
 @media(max-width:760px),(max-width:960px) and (max-height:500px){
- #modal:has(.other-actions){width:100%}
- #modal #dialogBody:has(.other-actions){padding:24px 20px calc(20px + env(safe-area-inset-bottom));gap:20px}
+ #modal:has(.other-actions,#mobileFilters){width:100%;max-width:100%}
+ #modal #dialogBody:has(.other-actions,#mobileFilters,.logout-actions){padding:24px 20px calc(20px + env(safe-area-inset-bottom));gap:20px}
+ #modal .other-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #modal .other-actions button:is([data-work=done],:last-child:nth-child(odd),:nth-child(odd):has(+[data-work=done])){grid-column:1/-1}
+ #modal .other-actions button+[data-work=done]{margin:12px 0 0}
+ #modal .other-actions button+[data-work=done]::before{inset:-10px 0 auto;width:auto;height:1px}
 }
-#modal .other-actions button:is(:hover,:focus-visible){background:#e8e8ed}
+@media(max-width:520px){
+ #modal .other-actions{grid-template-columns:minmax(0,1fr)}
+}
 #modal .office-search:focus{background:#f4f4f5;box-shadow:inset 0 0 0 1px #c9c9ce}
 @media(max-width:1250px){
  #workspace .focus-filters .summarystrip button{padding-inline:10px;gap:5px}

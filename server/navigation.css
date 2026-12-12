@@ -72,7 +72,7 @@ body > #stage {
   .inline-menu summary,.app-actions>.personal-link { background:#f2f2f3; min-height:44px; border-radius:16px; }
   .portal-actions .exitbutton { min-height:44px; }
   #rail:not(.work-rail) { display:flex; flex-direction:row; gap:8px; justify-content:space-around; align-items:center; padding:4px 8px max(4px,env(safe-area-inset-bottom)); }
-  #rail:not(.work-rail) :is(.space,strong) { display:none; }
+  #rail:not(.work-rail) strong { display:none; }
   #rail:not(.work-rail) .personal-link { font-size:12px; flex-direction:column; gap:4px; padding:8px; }
-  #rail:not(.work-rail) button.exitbutton { font-size:12px; }
+  #rail:not(.work-rail) button.exitbutton { margin-top:0; font-size:12px; }
 }

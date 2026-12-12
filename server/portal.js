@@ -102,8 +102,8 @@ async function runForm(f,button,task){
    }
  }
 }
-function form(title,content,submit,handler,danger=false){
- modal.innerHTML='<div class="row"><h2 id="modalHeading">'+h(title)+'</h2>'+btn('close','', '', 'close','close')+'</div><form class="stack">'+content+'<p class="error" role="alert"></p><div class="actions">'+btn('close','Отмена')+'<button type="submit" class="'+(danger?'danger':'primary-action')+'">'+h(submit)+'</button></div></form>'
+function form(title,content,submit,handler,danger=false,cancel='Отмена'){
+ modal.innerHTML='<div class="row"><h2 id="modalHeading">'+h(title)+'</h2>'+btn('close','', '', 'close','close')+'</div><form class="stack">'+content+'<p class="error" role="alert"></p><div class="actions">'+btn('close',cancel)+'<button type="submit" class="'+(danger?'danger':'primary-action')+'">'+h(submit)+'</button></div></form>'
  modal.querySelector('.close').setAttribute('aria-label','Закрыть')
  const f=modal.querySelector('form')
  f.onsubmit=async e=>{
@@ -127,7 +127,7 @@ function rail(){
  if(me.work){
    rail.innerHTML='<strong>UniPulse</strong><nav id="navigation" aria-label="Основная навигация">'+UniNav.rail(me,null,admin?tab:'')+'</nav>'+exit
  }else{
-   rail.innerHTML='<strong>UniPulse</strong>'+UniNav.personal(true)+'<div class="space">'+h(me.login)+'<br>'+h(data.roles[me.role])+'</div>'+exit
+   rail.innerHTML='<strong>UniPulse</strong>'+UniNav.personal(true)+exit
  }
 }
 const statuses={new:'На разборе',sent:'Передано',working:'В работе',done:'Решено'}
@@ -354,7 +354,11 @@ document.addEventListener('click',async e=>{
      })
      return
    }
-   if(act==='logout'){form('Выйти из UniPulse?','','Выйти',async()=>{await api('logout',{});location.replace('/')},true);return}
+   if(act==='logout'){
+     const f=form('Выйти из UniPulse?','','Выйти',async()=>{await api('logout',{});location.replace('/')},true,'Остаться')
+     f.querySelector('.actions').classList.add('logout-actions')
+     return
+   }
    if(act==='close'){modal.close();return}
 
    if(admin){manage(act,id);return}

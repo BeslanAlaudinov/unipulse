@@ -265,6 +265,8 @@ body[data-layout=mix] .pr[aria-pressed=true],body[data-layout=mix] .pr[aria-pres
 .journalitems .appealitem .problem-link{color:var(--muted)}
 .journalitems .appealitem+.appealitem{margin-top:8px}
 .journalitems .appealitem+.appealitem::before{content:"";position:absolute;top:-4px;left:16px;right:16px;height:1px;background:rgb(20 20 24 / 11%);pointer-events:none}
+.journalitems .appealitem:is(:hover,:focus-visible)::before,
+.journalitems .appealitem:is(:hover,:focus-visible)+.appealitem::before{opacity:0}
 .journalitems .appealitem:is(:hover,:focus-visible){background:var(--hover)}
 .journalitems .appealitem>svg{align-self:center;justify-self:center}
 .journalitems .appealtext{margin-top:8px}
@@ -1633,9 +1635,9 @@ async function submitFile(){
   function popTrigger(key, text) {
     return `<div class="popwrap"><button class="quiet" data-pop="${key}" aria-expanded="false">${h(text)}${icon("down")}</button></div>`;
   }
-  function periodControl() {
-    if (!range) return popTrigger("calendar", "Период");
-    return `<div class="date-value"><button type="button" class="date-open" data-pop="calendar" aria-label="Изменить период: ${h(shortRange(...range))}" aria-expanded="false">${h(shortRange(...range))}</button><button type="button" class="date-clear" data-act="cal-clear" aria-label="Очистить период"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg></button></div>`;
+  function periodControl(selected=range) {
+    if (!selected) return popTrigger("calendar", "Период");
+    return `<div class="date-value"><button type="button" class="date-open" data-pop="calendar" aria-label="Изменить период: ${h(shortRange(...selected))}" aria-expanded="false">${h(shortRange(...selected))}</button><button type="button" class="date-clear" data-act="cal-clear" aria-label="Очистить период"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg></button></div>`;
   }
   let staged=null
   function mobileFilters(focus){
@@ -1643,8 +1645,8 @@ async function submitFile(){
     openModal('Фильтры','',`<div id="mobileFilters">
       ${popTrigger('topic',t.split(' / ').at(-1)||'Все темы')}
       ${service.me.admin?popTrigger('dept',d?d==='unknown'?'Не определено':deptName(d):'Все подразделения'):''}
-      <div class="sheet-date">${popTrigger('calendar',r?shortRange(...r):'Период')}${r?btn('cal-clear','Очистить период'):''}</div>
-      <div class="actions">${t||d?btn('clear-fields','Сбросить тему'+(service.me.admin?' и отдел':'')):''}${btn('apply-fields','Применить','solid')}</div></div>`)
+      ${periodControl(r)}
+      <div class="actions">${t||d?btn('clear-fields',t&&d?'Сбросить тему и отдел':t?'Сбросить тему':'Сбросить отдел'):''}${btn('apply-fields','Применить','solid')}</div></div>`)
     if(focus)document.querySelector('#mobileFilters [data-pop="'+focus+'"]')?.focus()
   }
   function inSheet(){return el('modal').open&&!!el('mobileFilters')}
@@ -1682,14 +1684,14 @@ async function submitFile(){
   }
   function actionSet(g){
     const r=rec(g)
-    const {primary,transfer,notes,extra}=office.tools(g,r)
+    const {primary,transfer,notes,extra,finish}=office.tools(g,r)
     const {signal,details,button}=decisions.card(g,r)
     const showIncident=signal&&button
     const alongside=showIncident?button:transfer
     if(showIncident)extra.push(transfer)
     else extra.push(button)
     extra.push(decisions.editButton(g))
-    const other=extra.join('')
+    const other=extra.join('')+finish
     const more=other?`<button class="quiet" type="button" aria-haspopup="dialog" data-act="other-actions">Ещё ${icon('down')}</button>`:''
     const ask=btn("assistant","Спросить ИИ-ассистента","quiet ask-assistant","chat")
     const buttons=`<div class="actions next-actions">${primary}${alongside}<div class="support-actions">${ask}${more}</div></div>`
@@ -2322,7 +2324,8 @@ async function submitFile(){
         break;
       }
       case "confirm-logout":
-        openModal("Выйти из UniPulse?", "", `<div class="actions">${btn("close","Остаться")}${btn("logout","Выйти","quiet","logout")}</div>`);
+        openModal("Выйти из UniPulse?", "", `<div class="actions logout-actions">${btn("close","Остаться")}${btn("logout","Выйти","quiet","logout")}</div>`);
+        el("modal").querySelector(".logout-actions [data-act=close]").focus({preventScroll:true});
         break;
       case "logout":
         if(service){api("logout",{}).then(()=>location.reload()).catch(err=>notify(err.message));break}localSession(true);
