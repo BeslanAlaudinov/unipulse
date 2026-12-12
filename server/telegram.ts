@@ -1,6 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto'
 import {db,RequestError} from './store.ts'
-import {personal,submit,reply} from './workflow.ts'
+import {account,requireApplicant,personal,submit,reply} from './workflow.ts'
 
 const token=process.env.TELEGRAM_BOT_TOKEN?.trim()
 const hash=(code:string)=>createHash('sha256').update(code).digest('hex')
@@ -20,6 +20,7 @@ export function unlink(login:string){
   return {ok:true}
 }
 export function issueLink(login:string){
+  requireApplicant(login)
   if(!bot)throw new RequestError(503,'Бот пока недоступен.')
   if(db.prepare('SELECT 1 FROM telegram WHERE login=? AND chat IS NOT NULL').get(login))throw new RequestError(409,'Telegram уже подключён.')
   const code=randomBytes(24).toString('base64url')
@@ -46,6 +47,7 @@ export async function received(m:any){
   }
   if(!login)return 'Подключите Telegram в разделе «Мои обращения» в UniPulse.'
   if(text==='/stop'){unlink(String(login));return 'Уведомления отключены.'}
+  if(account(String(login)).admin)return 'Личные обращения доступны только заявителям.'
   const status=text.match(/^\/status(?:\s+([1-9]\d*))?$/)
   if(status){
     const labels:Record<string,string>={new:'На разборе',sent:'Передано',working:'В работе',done:'Решено'}

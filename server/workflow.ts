@@ -28,6 +28,11 @@ export function account(login:string){
 }
 export function requireAdmin(login:string){check(account(login).admin)}
 export function requireWork(login:string){check(account(login).work)}
+export function requireApplicant(login:string){
+  const me=account(login)
+  check(!me.admin,'Личные обращения доступны только заявителям.')
+  return me
+}
 function rules(){
   return new Map(db.prepare('SELECT * FROM routing').all().map(r=>[String(r.type),String(r.unit)]))
 }
@@ -127,13 +132,7 @@ export function directory(login:string){
 }
 export function administer(actor:string,b:any){
   requireAdmin(actor)
-  if(b.action==='route'){
-    check([...taxonomy.values()].some(t=>t.type===b.type)&&(!b.unit||unitName(b.unit)),'Проверьте правило.',400)
-    if(b.unit)db.prepare('INSERT OR REPLACE INTO routing VALUES(?,?)').run(b.type,b.unit)
-    else db.prepare('DELETE FROM routing WHERE type=?').run(b.type)
-    audit(actor,'Маршрут для типа «'+b.type+'»',unitName(b.unit)||'По умолчанию')
-    return {ok:true}
-  }
+  check(b.action!=='route','Маршруты доступны только для просмотра.')
   check(typeof b.login==='string'&&/^[\p{L}\p{N}_.-]{1,64}$/u.test(b.login),'Логин до 64 символов без пробелов.',400)
   check(b.login!==actor,'Нельзя изменить собственные права здесь.',400)
   const existing=db.prepare('SELECT * FROM accounts WHERE login=?').get(b.login)
@@ -196,7 +195,7 @@ function candidate(row:Source){
   if(found.length===1)return found[0]
 }
 function parseSubmission(login:string,b:any){
-  const me=account(login)
+  const me=requireApplicant(login)
   const text=field(b.text,3000)
   const building=b.building?field(b.building,120):'',room=b.room?field(b.room,40):''
   // Dates in the source files are Moscow wall time stored as UTC.
@@ -232,6 +231,7 @@ async function normalizePhoto(data:unknown){
 }
 export function submit(login:string,b:any,telegram?:{chat:string,ref:string}){
   return enqueue(async()=>{
+    requireApplicant(login)
     if(telegram){
       const recorded=db.prepare('SELECT ticket FROM telegram_receipts WHERE ref=?').get(telegram.ref)
       if(recorded)return {id:recorded.ticket}
@@ -271,7 +271,7 @@ export function submit(login:string,b:any,telegram?:{chat:string,ref:string}){
   })
 }
 export function personal(login:string){
-  const me=account(login),map=rules(),states=reviews()
+  const me=requireApplicant(login),map=rules(),states=reviews()
   const tickets=db.prepare('SELECT *,EXISTS(SELECT 1 FROM photos p WHERE p.ticket=s.id) photo FROM submissions s WHERE author=? ORDER BY rowid DESC').all(login)
   const byId=new Map(groups.map(g=>[g.id,g]))
   const query=db.prepare('SELECT kind,body,stamp FROM messages WHERE ticket=? ORDER BY seq')
@@ -297,6 +297,7 @@ export function writeReview(id:string,prev:any,login:string,changes:any){
   return next
 }
 export function reply(login:string,b:any){
+  requireApplicant(login)
   const ticket=db.prepare('SELECT * FROM submissions WHERE id=? AND author=?').get(String(b.id),login)
   check(ticket,'Обращение не найдено.',404)
   const id=String(ticket.incident),r=reviews()[id]||{}

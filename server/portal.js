@@ -6,7 +6,7 @@ const paths={back:'M20 12H4m7-7-7 7 7 7',home:'M3 4h18v16H3z M9 4v16 M12 9h6m-6 
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
 const btn=(a,t,id='',cls='',i='')=>'<button type="button" class="'+cls+'" data-do="'+a+'" data-id="'+h(id)+'">'+(i?icon(i):'')+h(t)+'</button>'
 const modal=$('#dialog'),main=$('#content')
-const currentTab=()=>['people','rules','events'].find(k=>'#'+k===location.hash)||'people'
+const currentTab=()=>Object.keys(UniNav.adminTabs).find(k=>'#'+k===location.hash)||'people'
 let data,tab=currentTab(),inFlight=false,focusTicket='',revision=0
 const newKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 const time=(x,wall=false)=>new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short',timeZone:wall?'UTC':'Europe/Moscow'}).format(new Date(x))
@@ -121,10 +121,14 @@ const field=(key,label,max,required=false,type='text')=>'<label><span>'+label+'<
 const area=label=>'<label><span>'+label+'</span><textarea required maxlength="1200" name="text"></textarea></label>'
 function rail(){
  const me=data.me
- const back=me.work?'<a class="back-work" href="/">'+icon('back')+'К обзору</a>':''
- const sections=admin?'<nav aria-label="Управление">'+managementTabs()+'</nav>':'<a class="current" aria-current="page" href="/my">'+icon('note')+'Мои обращения</a>'
- const name=admin?'Управление':'Личный кабинет'
- $('#rail').innerHTML='<strong>UniPulse</strong>'+back+'<span class="rail-section">'+name+'</span>'+sections+'<div class="space">'+h(me.login)+'<br>'+h(data.roles[me.role])+'</div>'+btn('logout','Выйти','','exitbutton','logout')
+ const exit=btn('logout','Выйти','','exitbutton','logout')
+ const rail=$('#rail')
+ rail.classList.toggle('work-rail',me.work)
+ if(me.work){
+   rail.innerHTML='<strong>UniPulse</strong><nav id="navigation" aria-label="Основная навигация">'+UniNav.rail(me,null,admin?tab:'')+'</nav>'+exit
+ }else{
+   rail.innerHTML='<strong>UniPulse</strong>'+UniNav.personal(true)+'<div class="space">'+h(me.login)+'<br>'+h(data.roles[me.role])+'</div>'+exit
+ }
 }
 const statuses={new:'На разборе',sent:'Передано',working:'В работе',done:'Решено'}
 function ticket(t){
@@ -250,26 +254,29 @@ async function send(b,f){
  }
 }
 const unit=id=>data.departments.find(d=>d.id===id)?.name
-function managementTabs(){
- return [['people','Аккаунты','user'],['rules','Маршруты','route'],['events','Журнал','clock']].map(([k,t,i])=>'<a href="#'+k+'" '+(tab===k?'class="current" aria-current="page"':'')+'>'+icon(i)+t+'</a>').join('')
+function accountEntry(a){
+ const self=a.login===data.me.login
+ const sameRole=a.role==='admin'&&/^(admin|администратор)$/i.test(a.login)
+ const role=sameRole?'':'<span>'+h(data.roles[a.role])+'</span>'
+ const dept=a.role==='staff'?'<span>'+h(unit(a.unit)||'Только личные обращения')+'</span>':''
+ const meta=role||dept?'<div class="meta">'+role+dept+'</div>':''
+ const tools=self?'<span class="badge">Вы</span>':'<div class="actions">'+btn('edit','Права',a.login)+btn('password','Пароль',a.login)+btn(a.active?'block':'enable',a.active?'Закрыть доступ':'Вернуть доступ',a.login,a.active?'danger':'')+'</div>'
+ return '<div class="entry" data-role="'+h(data.roles[a.role])+'"><div><strong>'+h(a.login)+'</strong>'+meta+'</div>'+(a.active?'':'<span class="badge wait">Доступ закрыт</span>')+tools+'</div>'
 }
 function management(){
  if(tab==='events')return '<header><h1>Журнал действий</h1></header>'+data.events.map(e=>'<div class="entry"><div><strong>'+h(e.action)+'</strong><div class="meta"><span>'+h(e.actor)+'</span><span>'+h(e.target)+'</span></div></div><time>'+time(e.stamp)+'</time></div>').join('')+(data.events.length?'':'<p>Записей пока нет</p>')
  const users=tab==='people'
- const list=users?data.accounts.map(a=>'<div class="entry"><div><strong>'+h(a.login)+'</strong><div class="meta"><span>'+h(data.roles[a.role])+'</span>'+(a.role==='staff'?'<span>'+h(unit(a.unit)||'Только личные обращения')+'</span>':'')+'</div></div>'+(a.active?'':'<span class="badge wait">Доступ закрыт</span>')+(a.login===data.me.login?'<span class="badge">Вы</span>':'<div class="actions">'+btn('edit','Права',a.login)+btn('password','Пароль',a.login)+btn(a.active?'block':'enable',a.active?'Закрыть доступ':'Вернуть доступ',a.login,a.active?'danger':'')+'</div>')+'</div>').join(''):
- data.routes.map(r=>'<div class="entry"><div><strong>'+h(r.type)+'</strong><div class="meta">'+h(r.category)+'</div></div><div>'+h(unit(r.unit||r.defaultUnit))+'</div>'+btn('route','Изменить',r.type)+'</div>').join('')
+ const list=users?data.accounts.map(accountEntry).join(''):
+ data.routes.map(r=>'<div class="entry auto-route"><div><strong>'+h(r.type)+'</strong><div class="meta">'+h(r.category)+'</div></div>'+icon('back')+'<span>'+h(unit(r.unit||r.defaultUnit)||'Нужно уточнить подразделение')+'</span></div>').join('')
  return '<header><h1>'+(users?'Аккаунты':'Маршруты обращений')+'</h1>'+(users?btn('add','Создать аккаунт','','primary-action','add'):'')+'</header>'+
- (users?'':'<p>Правила действуют для новых проблем и тех, которые ещё не взяли в работу. Переданные вручную остаются у выбранного подразделения.</p><br>')+
+ (users?'':'<p class="routing-info">UniPulse определяет тип проблемы и предлагает ответственное подразделение. Передать отдельную проблему в другой отдел можно в её карточке.</p>')+
  '<input type="search" id="search" aria-label="Поиск" placeholder="'+(users?'Логин, роль или подразделение':'Тип или подразделение')+'"><div class="list">'+list+'</div><p id="missing" hidden>Ничего не найдено</p>'
 }
 function manage(action,id){
  const a=data.accounts.find(x=>x.login===id)
  const units=data.departments.map(d=>[d.id,d.name])
  const save=async o=>{await api('admin',{action:action==='add'?'create':action,login:id,...o});await refresh('Изменения сохранены')}
- if(action==='route'){
-   const r=data.routes.find(x=>x.type===id)
-   return form(id,picker('unit','Подразделение',[['','По умолчанию — '+unit(r.defaultUnit)],...units],r.unit),'Сохранить',o=>save({...o,type:id}))
- }
+
  const consequences=a?'<p class="effects">Активные сеансы завершатся.'+(a.assigned?' На разбор вернутся задачи исполнителя ('+a.assigned+').':'')+(a.connected?' Telegram будет отключён.':'')+'</p>':''
  if(action==='block'||action==='enable')return form((action==='block'?'Закрыть доступ для ':'Вернуть доступ для ')+id+'?',action==='block'?consequences:'',action==='block'?'Закрыть доступ':'Вернуть доступ',save,action==='block')
  if(action==='password')return form('Новый пароль для '+id,field('password','Пароль',4096,true,'password')+'<p>Активные сеансы завершатся.'+(a.connected?' Telegram будет отключён.':'')+'</p>','Сменить пароль',save)
@@ -286,11 +293,12 @@ function paint(){
  const offset=target?.getBoundingClientRect().top
  const focus=article?[article.id,active.closest('details')?.className,active.dataset.do]:null
  rail()
- main.innerHTML='<div class="wrap">'+(admin?'<nav class="tabs" aria-label="Управление">'+managementTabs()+'</nav>'+management():personal())+'</div>'
+ const mobileActions=data.me.work?'<div class="portal-actions">'+(admin?UniNav.menu(tab,true):'<a href="/">'+icon('back')+'К обзору</a>')+btn('logout','Выйти','','exitbutton','logout')+'</div>':''
+ main.innerHTML='<div class="wrap">'+mobileActions+(admin?management():personal())+'</div>'
  document.title=$('h1').textContent+' — UniPulse'
  if($('#search'))$('#search').oninput=e=>{
    const rows=[...document.querySelectorAll('.entry')]
-   for(const row of rows)row.hidden=!row.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())
+   for(const row of rows)row.hidden=!(row.textContent+' '+(row.dataset.role||'')).toLowerCase().includes(e.target.value.trim().toLowerCase())
    $('#missing').hidden=rows.some(x=>!x.hidden)
  }
  for(const [id,key] of open){
@@ -373,6 +381,10 @@ document.addEventListener('click',async e=>{
    form(check?'Повторная проверка':b.textContent,area(check?'Что по-прежнему не работает?':'Ваше сообщение'),'Отправить',answer)
  }catch(err){fail(err)}
 })
+document.addEventListener('click',event=>{
+ const panel=event.target.closest('.inline-menu')
+ if(panel&&event.target.closest('a'))panel.open=false
+})
 window.addEventListener('hashchange',()=>{
  if(!admin||!data)return
  tab=currentTab()
@@ -380,6 +392,9 @@ window.addEventListener('hashchange',()=>{
  modal.close()
  paint()
  main.scrollTop=0
+ const active=document.querySelector('#navigation [aria-current="page"]')
+ if(active?.getClientRects().length)active.focus({preventScroll:true})
+ else main.querySelector('.inline-menu summary')?.focus({preventScroll:true})
 })
 refresh().catch(e=>{main.textContent=e.message})
 async function syncTickets(){

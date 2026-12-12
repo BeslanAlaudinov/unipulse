@@ -1,9 +1,6 @@
 window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn})=>{
  const me=service.me
- const links=(mobile=false)=>{
-   const link=(name,url,glyph)=>'<button type="button" class="'+(mobile?'quiet':'office-link')+'" data-office="'+url+'">'+icon(glyph)+'<span class="navlabel">'+name+'</span></button>'
-   return link('Мои обращения','/my','note')+(me.admin?link('Управление','/admin','unit'):'')
- }
+
  const policy=g=>service.permissionsById[g.id]
  const trigger=(name,action,ticket='',primary=false)=>'<button class="'+(primary?'primary-action':'quiet')+'" type="button" data-work="'+action+'" data-ticket="'+h(ticket)+'">'+name+'</button>'
  function tools(g,r){
@@ -161,5 +158,5 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
    const tabs=Object.entries(axes).map(([k,t])=>'<button data-axis="'+k+'" aria-pressed="'+(k===metric)+'">'+t+'</button>').join('')
    return '<section class="office-analytics"><h2>'+(metric==='status'?'Проблемы по статусам':'Распределение обращений')+'</h2><div class="sectiontabs">'+tabs+'</div>'+rows.map(([t,n])=>'<div class="office-bar"><span>'+h(t)+'</span><div><i style="width:'+100*n/max+'%"></i></div><strong>'+n+'</strong></div>').join('')+'</section>'
  }
- return {links,tools,change,analytics,setAxis:key=>{metric=key}}
+ return {tools,change,analytics,setAxis:key=>{metric=key}}
 }

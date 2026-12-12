@@ -1,0 +1,87 @@
+/* One stationary frame for both the workspace and account pages. */
+body:has(> #stage) { margin:0; height:100dvh; overflow:clip; background:#fcfcfc; }
+body > #stage {
+  box-sizing:border-box; min-height:0; min-width:0; overflow:clip;
+  background:white; border:1px solid rgb(20 20 24 / 8%); border-radius:24px;
+  height:calc(100dvh - 24px); box-shadow:none;
+}
+#stage > :is(#workspace,#content) {
+  height:100%; min-height:0; min-width:0; max-width:100%;
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:none;
+}
+#stage > :is(#workspace,#content)::-webkit-scrollbar { display:none; }
+#stage > #workspace { max-width:1580px; }
+#stage > #content { padding:32px; }
+#content .wrap { max-width:1516px; margin:auto; }
+#content .routing-info { max-width:68ch; margin:0 0 20px; }
+#content .auto-route { display:grid; grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr); }
+.auto-route svg { transform:rotate(180deg); }
+.auto-route span { overflow-wrap:anywhere; }
+.portal-actions { display:none; }
+
+.admin-menu { min-width:0; }
+.admin-menu summary,.admin-menu a,#navigation>a,.personal-link {
+  display:flex; align-items:center; justify-content:flex-start; text-decoration:none; cursor:pointer;
+  font:500 14px/1.35 Geist,Arial,sans-serif; color:#121214; padding:12px; min-height:44px;
+  background:transparent; gap:12px; border-radius:12px; list-style:none; box-sizing:border-box;
+}
+.admin-menu summary { gap:8px; }
+#navigation .admin-menu summary { padding-right:8px; }
+#navigation > a,#navigation > button { font-weight:500; }
+#navigation > [aria-current=page] { font-weight:600; }
+.admin-menu summary .navlabel { white-space:nowrap; }
+.admin-menu summary::-webkit-details-marker { display:none; }
+.admin-menu summary svg:last-child { width:16px; height:16px; margin-left:auto; }
+.admin-menu[open] summary svg:last-child { transform:rotate(180deg); }
+.admin-menu>div { display:grid; gap:4px; padding:4px 0 0 16px; }
+.admin-menu :is(a,summary):hover:not([aria-current]),#navigation>a:hover:not([aria-current]) { background:#f6f6f7; }
+.admin-menu a[aria-current],#navigation>a[aria-current],#rail a[aria-current] { background:#f1f1f2; font-weight:600; }
+.admin-menu :is(a,summary):focus-visible,#navigation>a:focus-visible { background:#e6e6e9; outline:none; }
+#navigation> :is(.admin-menu,.personal-link) { margin-top:12px; }
+#navigation { display:grid; align-content:start; gap:4px; min-height:0; overflow-y:auto; scrollbar-width:none; }
+#navigation svg,.inline-menu svg,.personal-link svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+#rail.work-rail,.railnav { display:flex; flex-direction:column; padding:32px 16px 16px; gap:0; }
+#rail.work-rail { margin-block:-12px; overflow:hidden; min-height:0; }
+#rail.work-rail>strong,.railnav .wordmark { font-size:26px; letter-spacing:-.04em; font-weight:600; line-height:1.2; margin:0 12px 40px; }
+#rail.work-rail>.exitbutton,.railnav>.exitbutton { margin-top:auto; flex:none; height:44px; font-size:14px; padding:12px; line-height:20px; }
+#navigation>button { min-height:44px; }
+@media (min-width:761px) and (max-width:1199px) and (min-height:501px),
+       (min-width:1200px) and (max-width:1399px) and (pointer:coarse) and (min-height:501px) {
+  body:has(>#rail) { grid-template-columns:112px minmax(0,1fr); }
+  #rail.work-rail,.railnav,#rail { padding:24px 8px 12px; }
+  #rail.work-rail>strong,.railnav .wordmark,#rail>strong { font-size:22px; text-align:center; margin:0 0 32px; }
+  #navigation>a,#navigation>.admin-menu :is(summary,a),#rail button.exitbutton,.railnav>.exitbutton,#rail>.personal-link {
+    display:flex; justify-content:center; flex-direction:column; align-items:center; font-size:12px;
+    padding:8px 4px; min-height:56px; gap:4px; width:100%; text-align:center;
+  }
+  #navigation .admin-menu>div { padding-left:0; }
+  #navigation .admin-menu summary { position:relative; padding-right:4px; }
+  #navigation .admin-menu summary svg:last-child { position:absolute; top:12px; right:8px; }
+  #stage > #content { padding:24px 20px 36px; }
+}
+@media (max-width:760px),(max-width:960px) and (max-height:500px) {
+  body:has(> #stage) { background:white; }
+  body:has(> #rail) { display:flex; flex-direction:column-reverse; padding:0; }
+  body > #stage,body.chat-open > #stage { border:0; border-radius:0; margin:0; height:100dvh; width:100%; }
+  #stage > #content { padding:calc(16px + env(safe-area-inset-top)) 16px 24px; }
+  #content .wrap { max-width:100%; }
+  .railnav,#rail.work-rail {
+    display:block; margin:0; flex:none; padding:4px max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));
+    height:calc(64px + env(safe-area-inset-bottom)); background:white;
+  }
+  #rail.work-rail { border-top:1px solid #eeeef0; }
+  #rail.work-rail>strong,#rail.work-rail>button,#navigation>.admin-menu,#navigation>.personal-link { display:none; }
+  #rail.work-rail #navigation { display:grid; grid-template-columns:.84fr 1fr 1fr 1.16fr; gap:0; }
+  #rail.work-rail #navigation>a { min-width:0; height:56px; font-size:12px; flex-direction:column; gap:4px; padding:4px 0; justify-content:center; }
+  .portal-actions { display:flex; gap:8px; justify-content:space-between; align-items:flex-start; margin-bottom:20px; }
+  .inline-menu { flex:1; }
+  .inline-menu summary,.app-actions>.personal-link { background:#f2f2f3; min-height:44px; border-radius:16px; }
+  .portal-actions .exitbutton { min-height:44px; }
+  #content .auto-route { grid-template-columns:1fr; gap:4px; padding-block:16px; }
+  .auto-route svg { display:none; }
+  .auto-route>span::before { content:"Ответственные — "; }
+  #rail:not(.work-rail) { display:flex; flex-direction:row; gap:8px; justify-content:space-around; align-items:center; padding:4px 8px max(4px,env(safe-area-inset-bottom)); }
+  #rail:not(.work-rail) :is(.space,strong) { display:none; }
+  #rail:not(.work-rail) .personal-link { font-size:12px; flex-direction:column; gap:4px; padding:8px; }
+  #rail:not(.work-rail) button.exitbutton { font-size:12px; }
+}

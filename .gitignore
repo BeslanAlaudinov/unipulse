@@ -21,6 +21,8 @@
 !/server/import-progress.ts
 !/server/login.html
 !/server/main.ts
+!/server/navigation.js
+!/server/navigation.css
 !/server/mobile.css
 !/server/model.ts
 !/server/portal.css

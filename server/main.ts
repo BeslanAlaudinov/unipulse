@@ -5,7 +5,7 @@ import { createGzip } from 'node:zlib'
 import { pipeline } from 'node:stream'
 import { createHash, randomBytes } from 'node:crypto'
 import { createEmployee, db, departments, history, importCsv, initialize, logout, RequestError, session, signIn, snapshot } from './store.ts'
-import {account,administer,directory,photoFor,personal,reply,requireAdmin,requireWork,submit,suggest,workspace,updateReview,roles} from './workflow.ts'
+import {account,administer,directory,photoFor,personal,reply,requireAdmin,requireApplicant,requireWork,submit,suggest,workspace,updateReview,roles} from './workflow.ts'
 import {taxonomy} from '../src/types.ts'
 import {issueLink,startTelegram,telegramState,unlink} from './telegram.ts'
 import { aiEnabled, answer } from './assistant.ts'
@@ -31,7 +31,7 @@ const page=readFileSync(new URL('./workspace.html',import.meta.url),'utf8')
 const portal=readFileSync(new URL('./portal.html',import.meta.url),'utf8')
 const loginPage=readFileSync(new URL('./login.html',import.meta.url),'utf8')
 const controls = new Map([
-  ...['portal.js','portal.css','team.js','team.css','decisions.js','voice.js','voice.css'].map(name=>['/server/'+name,{type:name.endsWith('css')?'text/css':'text/javascript',body:readFileSync(new URL('./'+name,import.meta.url),'utf8')}] as const),
+  ...['portal.js','portal.css','team.js','team.css','decisions.js','voice.js','voice.css','navigation.js','navigation.css'].map(name=>['/server/'+name,{type:name.endsWith('css')?'text/css':'text/javascript',body:readFileSync(new URL('./'+name,import.meta.url),'utf8')}] as const),
   ['/server/mobile.css', {type:'text/css', body:readFileSync(new URL('./mobile.css', import.meta.url),'utf8')}],
   ['/server/buttons.css', {type:'text/css', body:readFileSync(new URL('./buttons.css', import.meta.url),'utf8')}],
   ['/server/button-light.js', {type:'text/javascript', body:readFileSync(new URL('./button-light.js', import.meta.url),'utf8')}]
@@ -154,6 +154,7 @@ const server=createServer(async(req,res)=>{
     if((path==='/my'||path==='/admin')&&method==='GET'){
       if(!login){res.writeHead(303,{Location:'/login'});return res.end()}
       if(path==='/admin')requireAdmin(login)
+      else requireApplicant(login)
       return html(req,res,200,portal)
     }
     if(!path.startsWith('/api/'))throw new RequestError(404,'Страница не найдена.')
@@ -194,7 +195,7 @@ const server=createServer(async(req,res)=>{
         if(path==='/api/cases'&&body.revision!==revision())throw new RequestError(409,'Данные изменились. Обновите страницу и повторите действие.')
       }
       authorize()
-      if(path==='/api/subscriptions')return respond(200,subscribe(login,body.types))
+      if(path==='/api/subscriptions'){requireApplicant(login);return respond(200,subscribe(login,body.types))}
       return respond(200,await decide(login,body,authorize))
     }
     if(path==='/api/imports')requireAdmin(login)

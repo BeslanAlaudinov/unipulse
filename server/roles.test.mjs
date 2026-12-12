@@ -34,6 +34,12 @@ test('Права, подача, общая проблема, переписка,
     }
   }
   const admin=await sign('owner')
+  await admin('/my',undefined,403)
+  await admin('my',undefined,403)
+  for(const path of ['suggest','submit','reply','subscriptions','telegram']){
+    await admin(path,{text:'Не работает проектор',types:[]},403)
+  }
+  assert.ok((await admin('admin')).routes.some(r=>r.type==='Проекторы'))
   for(const [login,role,unit] of [['one','student'],['two','teacher'],['local','staff','D12'],['other','staff','D02'],['guest','staff']]){
     await admin('admin',{action:'create',login,password:'pw',role,unit})
   }
@@ -177,8 +183,10 @@ test('Права, подача, общая проблема, переписка,
   assert.deepEqual(after.find(g=>g.id===base.id).sources.map(s=>s.id),['C1','C2'])
   assert.equal(after.flatMap(g=>g.sources).length,6)
   assert.equal(new Set(after.flatMap(g=>g.sources.map(s=>s.id))).size,6)
-  await admin('admin',{action:'route',type:'Проекторы',unit:'D03'})
-  assert.equal((await staff('state')).groups.length,0)
+  const visibleBefore=(await staff('state')).groups.map(g=>g.id)
+  assert.ok(visibleBefore.length)
+  await admin('admin',{action:'route',type:'Проекторы',unit:'D03'},403)
+  assert.deepEqual((await staff('state')).groups.map(g=>g.id),visibleBefore)
   await admin('admin',{action:'block',login:'other'})
   await other('state',undefined,401)
   await admin('admin',{action:'edit',login:'local',role:'student'})
@@ -238,6 +246,7 @@ test('Telegram — одноразовая привязка, создание, з
   createEmployee('manager','pw');createEmployee('student','pw','student')
   void startTelegram()
   await new Promise(resolve=>setImmediate(resolve))
+  assert.throws(()=>issueLink('manager'),/Личные обращения/)
   const code=new URL(issueLink('student').url).searchParams.get('start')
   const msg=(text,id=13)=>received({chat:{id,type:'private'},from:{id},message_id:123,text})
   assert.match(await msg('/start '+code),/подключены/)

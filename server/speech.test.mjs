@@ -54,7 +54,7 @@ test('Диктовка доступна после входа и передаё�
   assert.equal((await upload(audio)).status,401)
   const login=await fetch(url+'/login',{method:'POST',redirect:'manual',body:new URLSearchParams({login:'owner',password:'pw'})})
   cookie=login.headers.get('set-cookie').split(';')[0]
-  assert.equal((await (await fetch(url+'/api/my',{headers:{cookie}})).json()).speech,true)
+  assert.equal((await (await fetch(url+'/api/state',{headers:{cookie}})).json()).speech,true)
   assert.equal((await upload(audio,{origin:'https://example.org'})).status,403)
   assert.equal((await upload(audio,{'content-type':'text/plain'})).status,415)
   assert.equal((await upload(Buffer.alloc(32))).status,415)
