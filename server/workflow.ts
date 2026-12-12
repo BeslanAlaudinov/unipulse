@@ -280,19 +280,24 @@ export function personal(login:string){
       department:unitName(group.ownerId),interrupted:t.interrupted,status:r.status||'new',result:r.result||'',version:r.at,confirmed:t.confirmed,messages:query.all(t.id)}
   }),connected:!!db.prepare('SELECT chat FROM telegram WHERE login=? AND chat IS NOT NULL').get(login)}
 }
-const queueTelegram=db.prepare('INSERT INTO notices(login,body) SELECT login,? FROM telegram WHERE login=? AND chat IS NOT NULL')
+const queueTelegram=db.prepare('INSERT INTO notices(login,body,question) SELECT login,?,? FROM telegram WHERE login=? AND chat IS NOT NULL')
 const queueEmail=db.prepare('INSERT INTO email_outbox(id,login,body,due) SELECT lower(hex(randomblob(16))),login,?,? FROM email_links WHERE login=?')
 export function notifyApplicant(login:string,body:string){
-  queueTelegram.run(body,login)
+  queueTelegram.run(body,null,login)
   queueEmail.run(body,Date.now(),login)
 }
 export function message(id:string,kind:string,text:string){
-  db.prepare('INSERT INTO messages(ticket,kind,body,stamp) VALUES(?,?,?,?)').run(id,kind,text,stamp())
-  const notice=kind==='question'?'Нужно уточнение.':kind==='status'?text:''
-  if(notice){
-    const author=db.prepare('SELECT author FROM submissions WHERE id=?').get(id)?.author
-    if(author)notifyApplicant(String(author),id+' — '+notice)
+  const saved=db.prepare('INSERT INTO messages(ticket,kind,body,stamp) VALUES(?,?,?,?)').run(id,kind,text,stamp())
+  if(kind==='answer'){
+    db.prepare('DELETE FROM notices WHERE question IN (SELECT seq FROM messages WHERE ticket=?)').run(id)
   }
+  if(kind!=='question'&&kind!=='status')return
+  const author=db.prepare('SELECT author FROM submissions WHERE id=?').get(id)?.author
+  if(!author)return
+  if(kind==='question'){
+    queueTelegram.run('Вопрос по обращению '+id+'\n\n'+text,saved.lastInsertRowid,author)
+    queueEmail.run(id+' — Нужно уточнение.',Date.now(),author)
+  }else notifyApplicant(String(author),id+' — '+text)
 }
 function announce(id:string,text:string){
   for(const t of db.prepare('SELECT id FROM submissions WHERE incident=?').all(id))message(String(t.id),'status',text)
@@ -300,7 +305,12 @@ function announce(id:string,text:string){
 export function writeReview(id:string,prev:any,login:string,changes:any){
   const at=new Date(Math.max(Date.now(),(Date.parse(prev.at)||0)+1)).toISOString()
   const next={...prev,...changes,at,actor:login}
-  if(changes.status==='done'&&prev.status!=='done')next.resolvedAt=at
+  if(changes.status==='done'&&prev.status!=='done'){
+    next.resolvedAt=at
+    db.prepare(`DELETE FROM notices WHERE question IN (
+      SELECT m.seq FROM messages m JOIN submissions s ON s.id=m.ticket WHERE s.incident=?
+    )`).run(id)
+  }
   if(prev.status==='done'&&changes.status&&changes.status!=='done'){
     next.resolvedAt=null
     next.dueAt=null

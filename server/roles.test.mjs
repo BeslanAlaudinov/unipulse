@@ -308,16 +308,20 @@ test('Telegram и почта — привязка, создание, защит�
   process.env.EMAIL_FROM='test@example.com'
   const {emailAction,emailState,deliverEmail}=await import('./email.ts')
   const {db,createEmployee}=await import('./store.ts')
-  const {received,issueLink,startTelegram}=await import('./telegram.ts')
+  const {received,issueLink,startTelegram,deliverNotice}=await import('./telegram.ts')
   const {personal,updateReview}=await import('./workflow.ts')
   const real=global.fetch
   t.after(async()=>{global.fetch=real;db.close();await rm(dir,{recursive:true,force:true})})
-  const mails=[]
+  const mails=[],sent=[]
   let commands
   global.fetch=async (url,options)=>{
     if(url==='https://api.resend.com/emails'){
       mails.push(JSON.parse(options.body))
       return Response.json({id:'sent'})
+    }
+    if(url.endsWith('/sendMessage')){
+      sent.push(JSON.parse(options.body))
+      return Response.json({ok:true,result:{message_id:sent.length}})
     }
     if(url.endsWith('/setMyCommands')){
       commands=JSON.parse(options.body).commands
@@ -402,6 +406,40 @@ test('Telegram и почта — привязка, создание, защит�
   }
   await assert.rejects(emailAction('third',{action:'confirm',code:valid}),/истёк/)
   assert.equal(emailState('third').address,null)
+  await t.test('Вопросы в Telegram привязаны к обращению, ответ из кабинета и закрытие снимают запрос',async()=>{
+    for(let n=0;n<20&&await deliverNotice()===1000;n++){}
+    assert.ok(sent.length>0&&sent.every(m=>!m.reply_markup))
+    const [first,second]=personal('student').tickets.map(t=>t.id)
+    const ticket=key=>personal('student').tickets.find(t=>t.id===key)
+    const review=(key,values)=>updateReview('manager',{id:'WEBCASE-'+key,expected:ticket(key).version,...values})
+    const ask=async(key,text)=>{
+      review(key,{action:'question',ticket:key,text})
+      assert.equal(await deliverNotice(),1000)
+      assert.equal(sent.at(-1).text,'Вопрос по обращению '+key+'\n\n'+text)
+      assert.equal(sent.at(-1).reply_markup.force_reply,true)
+      return sent.length
+    }
+    const answer=(message_id,text,chat=13)=>received({chat:{id:chat,type:'private'},from:{id:chat},message_id:500+message_id,
+      text,reply_to_message:{message_id}})
+    const a=await ask(first,'Когда это началось?'),b=await ask(second,'В какой аудитории?')
+    assert.equal(await deliverNotice(),3000)
+    assert.match(await msg('Тест'),/нескольким/)
+    assert.match(await answer(a,'Другой пользователь',14),/Войдите/)
+    assert.ok((await answer(a,'Вчера')).includes(first))
+    assert.match(await answer(a,'Вчера'),/не связано/)
+    assert.deepEqual(ticket(first).messages.filter(m=>m.kind==='answer').map(m=>m.body),['Вчера'])
+    assert.equal(ticket(second).messages.at(-1).kind,'question')
+    assert.ok((await msg('В аудитории 310')).includes(second))
+    assert.equal(ticket(second).messages.at(-1).body,'В аудитории 310')
+    assert.match(await answer(b,'Поздний ответ'),/не связано/)
+    const c=await ask(first,'Сейчас работает?')
+    const {reply}=await import('./workflow.ts')
+    reply('student',{action:'reply',id:first,text:'Да',expected:ticket(first).version})
+    assert.match(await answer(c,'Ещё раз'),/не связано/)
+    const d=await ask(second,'Всё исправили?')
+    review(second,{status:'done',result:'Готово'})
+    assert.match(await answer(d,'Уже закрыто'),/не связано/)
+  })
   await msg('/stop')
   assert.equal(personal('student').connected,false)
   assert.ok(!(await msg('/status')).includes(id))

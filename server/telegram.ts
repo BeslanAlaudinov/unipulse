@@ -33,7 +33,7 @@ export function issueLink(login:string){
   db.prepare('INSERT OR REPLACE INTO telegram(login,code,expires) VALUES (?,?,?)').run(login,hash(code),Date.now()+600000)
   return {url:'https://t.me/'+bot+'?start='+code}
 }
-const instructions='Новое обращение — /new и описание проблемы. Можно добавить фото с этой подписью.\n/status — мои обращения, /status 2 — следующая страница\n/reply номер текст — дополнить\n/yes номер — подтвердить решение\n/no номер комментарий — вернуть на проверку\n/stop — отключить'
+const instructions='На вопрос сотрудника можно ответить прямо в чате.\nНовое обращение — /new и описание проблемы. Можно добавить фото с этой подписью.\n/status — мои обращения, /status 2 — следующая страница\n/reply номер текст — дополнить\n/yes номер — подтвердить решение\n/no номер комментарий — вернуть на проверку\n/stop — отключить'
 async function download(id:string){
   const file=await request('getFile',{file_id:id})
   if(!file.file_size||file.file_size>5242880||!/^photos\/[\w.-]+$/.test(file.file_path))throw new RequestError(422,'Выберите фото до 5 МБ.')
@@ -82,20 +82,50 @@ export async function received(m:any){
     reply(actor,{action:t.confirmed&&answer[1].toLowerCase()==='no'?'again':answer[1].toLowerCase(),id:t.id,text:answer[3],expected:t.version})
     return 'Ответ принят.'
   }
+  if(!text.startsWith('/')){
+    const target=m.reply_to_message?.message_id
+    const questions=db.prepare(`SELECT DISTINCT m.ticket FROM notices n JOIN messages m ON m.seq=n.question
+      JOIN submissions s ON s.id=m.ticket
+      WHERE n.login=? AND s.author=n.login AND m.kind='question' AND n.question IS NOT NULL
+      AND n.telegram_message IS NOT NULL AND (? IS NULL OR n.telegram_message=?)
+      LIMIT 2`).all(actor,target??null,target??null)
+    if(questions.length>1)return 'Есть вопросы по нескольким обращениям. Выберите нужный вопрос и нажмите «Ответить».'
+    if(questions.length===1){
+      if(!m.text||!text||text.length>1200)return 'Ответьте на вопрос текстом до 1200 символов.'
+      const ticket=personal(actor).tickets.find(t=>t.id===questions[0].ticket)
+      if(!ticket||ticket.status==='done')return 'Вопрос уже закрыт.'
+      reply(actor,{action:'reply',id:ticket.id,text,expected:ticket.version})
+      return 'Ответ добавлен к обращению '+ticket.id+'.'
+    }
+    if(target)return 'Это сообщение не связано с открытым вопросом. Проверьте обращения через /status.'
+  }
   return instructions
 }
 const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
-async function deliver(){
-  while(true){
-    const row=db.prepare('SELECT n.seq,n.body,t.chat FROM notices n JOIN telegram t USING(login) WHERE n.tries<5 AND t.chat IS NOT NULL ORDER BY n.seq LIMIT 1').get()
-    if(row){
-      try{
-        await request('sendMessage',{chat_id:row.chat,text:row.body})
-        db.prepare('DELETE FROM notices WHERE seq=?').run(row.seq)
-      }catch{db.prepare('UPDATE notices SET tries=tries+1 WHERE seq=?').run(row.seq);await pause(10000)}
-    }
-    await pause(row?1000:3000)
+export async function deliverNotice(){
+  const row=db.prepare(`SELECT n.seq,n.login,n.body,n.question,t.chat FROM notices n JOIN telegram t USING(login)
+    WHERE n.tries<5 AND n.telegram_message IS NULL AND t.chat IS NOT NULL ORDER BY n.seq LIMIT 1`).get()
+  if(!row)return 3000
+  // The user can unlink or answer in the web app while sendMessage is in flight.
+  const guard=' WHERE seq=? AND login=? AND question IS ? AND body=? AND telegram_message IS NULL'
+  const args=[row.seq,row.login,row.question,row.body]
+  try{
+    const sent=await request('sendMessage',{
+      chat_id:row.chat,text:row.body,link_preview_options:{is_disabled:true},
+      ...(row.question?{reply_markup:{force_reply:true,input_field_placeholder:'Напишите ответ сотруднику'}}:{})
+    })
+    if(row.question){
+      if(!Number.isSafeInteger(sent?.message_id)||sent.message_id<=0)throw Error('No message id')
+      db.prepare('UPDATE notices SET telegram_message=?'+guard).run(sent.message_id,...args)
+    }else db.prepare('DELETE FROM notices'+guard).run(...args)
+    return 1000
+  }catch{
+    db.prepare('UPDATE notices SET tries=tries+1'+guard).run(...args)
+    return 10000
   }
+}
+async function deliver(){
+  while(true)await pause(await deliverNotice())
 }
 export async function startTelegram(){
   if(!token)return

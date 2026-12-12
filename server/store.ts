@@ -62,6 +62,16 @@ db.exec(`
 if(!db.prepare("PRAGMA table_info(turns)").all().some(c=>c.name==='audience'))
   db.exec("ALTER TABLE turns ADD COLUMN audience TEXT NOT NULL DEFAULT ''")
 
+// Delivered questions stay addressable for Telegram replies until answered or closed.
+const noticeColumns=db.prepare("PRAGMA table_info(notices)").all()
+if(!noticeColumns.some(c=>c.name==='question'))
+  db.exec('ALTER TABLE notices ADD COLUMN question INTEGER REFERENCES messages(seq) ON DELETE CASCADE')
+if(!noticeColumns.some(c=>c.name==='telegram_message'))
+  db.exec('ALTER TABLE notices ADD COLUMN telegram_message INTEGER')
+db.exec(`CREATE INDEX IF NOT EXISTS pending_notices ON notices(seq) WHERE telegram_message IS NULL AND tries<5;
+  CREATE INDEX IF NOT EXISTS prompt_by_login ON notices(login,telegram_message) WHERE question IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS prompt_by_question ON notices(question) WHERE question IS NOT NULL;`)
+
 export function transaction<T>(job:()=>T){
   db.exec('BEGIN IMMEDIATE')
   try{const result=job();db.exec('COMMIT');return result}
