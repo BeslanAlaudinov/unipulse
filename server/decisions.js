@@ -34,31 +34,27 @@ window.createDecisionTools=({service,h,api,el,openModal,notify,update,go,reportG
    }
    return peak>=5?peak:0
  }
- const warning=g=>active(g)?'Сбой подтверждён':'Всплеск обращений'
- function alerts(){
-   const list=current().filter(g=>status(g)!=='done'&&(active(g)||spike(g)))
-   return list.length?'<div class="case-alert">'+collection('Сбои и всплески ('+list.length+')',list.map(g=>line(warning(g)+(spike(g)?' — за 30 минут поступило '+spike(g):''))+item(g)).join(''))+'</div>':''
- }
+ const incident=g=>status(g)!=='done'&&!!(active(g)||(!service.restoredIds.includes(g.id)&&spike(g)))
  function card(g,r){
    const saved=service.solutions.find(s=>s.id===g.id)
    const past=service.solutions.filter(s=>s.id!==g.id&&s.signal===g.signal&&s.unit===g.ownerId)
    const similar=repeatSets(current()).find(list=>repeatKey(list[0])===repeatKey(g))||[]
    const can=service.me.admin||r.assignee===service.me.login
    const manage=service.me.admin||r.actor===service.me.login
-   const tools=[],hints=[]
-   const alert=active(g),peak=spike(g)
-   if(alert)hints.push('<strong>Опубликовано оповещение</strong>'+line(alert.body))
-   else if(peak&&r.status!=='done')hints.push('<strong>Возможен массовый сбой</strong>'+line('За 30 минут поступило '+peak+' обращений. Проверьте масштаб перед публикацией.'))
+   const hints=[]
+   const alert=active(g)
+   let signal='',button=''
+   if(alert)signal='<div class="signal"><strong>Сбой подтверждён</strong>'+h(alert.body)+'</div>'
+   else if(incident(g))signal='<div class="signal"><strong>Всплеск обращений</strong>За 30 минут поступило '+spike(g)+' из '+g.sources.length+'. Сбой не подтверждён.</div>'
    if(similar.length>1)hints.push(collection('Похожие случаи в другие дни',similar.filter(other=>other.id!==g.id&&Math.floor(g.start/86400000)!==Math.floor(other.start/86400000)).map(item).join('')))
    if(past.length)hints.push(collection('Как решали раньше ('+past.length+')',past.map(s=>line(s.body)+item(current().find(x=>x.id===s.id))).join('')))
    if(r.status==='done'){
      if(saved)hints.push(collection('Сохранено в базе решений',line(saved.body)))
-     if(manage&&g.signal!=='other')tools.push(action(saved?'forget':'remember',saved?'Убрать из базы':'Сохранить решение',g.id))
-   }else{
-
-     if(can&&(alert||common(g)))tools.push(action(alert?'restore':'publish',alert?'Сообщить о восстановлении':'Сообщить о сбое',g.id))
+     if(manage&&g.signal!=='other')button=action(saved?'forget':'remember',saved?'Убрать из базы':'Сохранить решение',g.id)
+   }else if(can&&(alert||common(g))){
+     button=action(alert?'restore':'publish',alert?'Сообщить о восстановлении':'Сообщить о сбое',g.id)
    }
-   return (hints.length?'<div class="case-hints">'+hints.join('')+'</div>':'')+(tools.length?'<div class="case-actions">'+tools.join('')+'</div>':'')
+   return {signal,button,details:hints.join('')}
  }
  function report(){
    const list=reportGroups(),series=repeatSets(list)
@@ -183,5 +179,5 @@ window.createDecisionTools=({service,h,api,el,openModal,notify,update,go,reportG
  function editButton(g){
    return service.me.admin&&status(g)!=='done'&&!active(g)?action('edit','Состав группы',g.id):''
  }
- return {alerts,card,report,click,editButton}
+ return {incident,active,card,report,click,editButton}
 }

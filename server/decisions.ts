@@ -40,7 +40,9 @@ export function resources(data:ReturnType<typeof workspace>){
     return g&&g.signal===s.signal&&data.reviews[g.id]?.status==='done'&&(data.me.admin||s.unit===data.me.unit)
   })
   const alerts=db.prepare('SELECT * FROM bulletins WHERE ended IS NULL').all().filter(a=>visible.has(String(a.id)))
-  return {solutions,alerts,publicTypes}
+  const restoredIds=db.prepare('SELECT id FROM bulletins WHERE ended IS NOT NULL').all()
+    .map(row=>String(row.id)).filter(id=>visible.has(id))
+  return {solutions,alerts,restoredIds,publicTypes}
 }
 function broadcast(id:string,type:string,text:string){
   db.prepare(`INSERT INTO notices(login,body)

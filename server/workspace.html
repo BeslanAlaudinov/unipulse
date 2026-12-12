@@ -1332,7 +1332,7 @@ async function submitFile(){
   function focusCitation(id) {
     const g = group(), i = g.sources.findIndex((s) => s.id === id);
     if (i < 0) return;
-    historyCount = Math.max(i + 1, historyCount);
+    historyCount = Math.max(g.sources.length - i, historyCount);
     selectedSource = id;
     if (modalChat() || innerWidth < 1250) closeChat(false);
     if (listOnly() && !document.querySelector(".fullread")) {
@@ -1585,7 +1585,7 @@ async function submitFile(){
     return searchIndex.get(g).includes(norm(q.trim()));
   }
   function filtered() {
-    return groups.filter((g) => (!attentionOnly || needsAttention(g)) && (!riskOnly || safety(g)) && (!importSelection || importSelection.ids.has(g.id)) && (!topic2 || topic2 === g.category || topic2===g.category+" / "+g.type) && (!department || department === (dest(g) || "unknown")) && (!status || (status==="mine"?mine(g):status===workflow(g))) && scopeCount(g) && searchMatch(g, query)).sort((a, b) => (lastTime(b) ?? -Infinity) - (lastTime(a) ?? -Infinity) || a.title.localeCompare(b.title, "ru"));
+    return groups.filter((g) => (!quickFilter || quickFilters[quickFilter].matches(g)) && (!importSelection || importSelection.ids.has(g.id)) && (!topic2 || topic2 === g.category || topic2===g.category+" / "+g.type) && (!department || department === (dest(g) || "unknown")) && (!status || (status==="mine"?mine(g):status===workflow(g))) && scopeCount(g) && searchMatch(g, query)).sort((a, b) => (lastTime(b) ?? -Infinity) - (lastTime(a) ?? -Infinity) || a.title.localeCompare(b.title, "ru"));
   }
   function appealItems() {
     return chronological.filter((s) => sourceMatches(s) && norm([s.text, s.id, s.room, s.building, roles[s.role], bySource.get(s.id).category].join(" ")).includes(norm(appealQuery.trim())));
@@ -1614,7 +1614,10 @@ async function submitFile(){
     el("navigation").innerHTML=UniNav.rail(service.me,active);
   }
   iconPaths.filePlus='<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 14h6m-3-3v6"/>';
-  var actionsTop = () => `<div class="actions">${service.me.admin?btn("load", "Импорт обращений", "quiet", "filePlus"):""}${btn("download", "Экспорт CSV", "quiet", "export")}</div>`;
+  function actionsTop(){
+    const fileButton=(act,label,glyph)=>`<button type="button" class="quiet${act==='load'?' primary-action':''}" data-act="${act}" aria-label="${label}" title="${label}">${icon(glyph)}<span>${label}</span></button>`
+    return `<div class="actions">${service.me.admin?fileButton("load","Импорт обращений","filePlus"):""}${fileButton("download","Экспорт CSV","export")}</div>`
+  }
   function mobileMenuButton() {
     return '<button type="button" class="app-menu" data-act="app-menu" aria-label="Действия" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5" stroke-linecap="round"/></svg></button>';
   }
@@ -1643,10 +1646,9 @@ async function submitFile(){
     if(focus)document.querySelector('#mobileFilters [data-pop="'+focus+'"]')?.focus()
   }
   function inSheet(){return el('modal').open&&!!el('mobileFilters')}
-  function scopeTools() {
+  function scopeTools(){
     const n=[topic2,department,range].filter(Boolean).length
-    const compact=`<button type="button" class="quiet filter-sheet" data-act="filters" aria-haspopup="dialog">Фильтры${n?' ('+n+')':''}</button>`
-    return `<div class="toolsline queue-tools">${search()}${compact}<div class="filterbar">${importSelection ? '<span class="annotation">' + (importSelection.created ? "Новые после загрузки" : "Дополненные после загрузки") + "</span>" : ""}${popTrigger("topic", topic2.split(" / ").at(-1) || "Тема")}${service.me.admin?popTrigger("dept", department ? department === "unknown" ? "Не определено" : deptName(department) : "Подразделение"):""}${periodControl()}${topic2 || department || query || importSelection ? btn("reset", "Сбросить", "plain"+(importSelection?" has-import":"")) : ""}</div></div>`;
+    return `<div class="focus-filters"><div class="toolsline queue-tools">${search()}<button type="button" class="quiet filter-sheet" data-act="filters" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Фильтры${n?' ('+n+')':''}</button></div>${quickStats()}</div>`
   }
   function topicCounts(arr) {
     const map = /* @__PURE__ */ new Map();
@@ -1663,26 +1665,43 @@ async function submitFile(){
     return r.at ? new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(r.at)) : "";
   }
   function sourceHistory(g) {
-    const rows = g.sources.slice(0, historyCount);
+    const rows = g.sources.slice(-historyCount).reverse();
     let last = "";
     return rows.map((s) => {
-      const k = dayKey(s.time), head = k !== last ? `<div class="daylabel">${russianDay(s.time)}</div>` : "";
+      const k = dayKey(s.time), head = k !== last ? (last ? `<div class="date-bridge"><div class="stem" aria-hidden="true"></div><span>${russianDay(s.time)}</span></div>` : `<div class="daylabel">${russianDay(s.time)}</div>`) : "";
       last = k;
       return head + sourceRow(s);
-    }).join("") + (rows.length < g.sources.length ? btn("more-history", `Ещё ${Math.min(8, g.sources.length - rows.length)}`, "quiet") : "");
+    }).join("") + (rows.length < g.sources.length ? btn("more-history", `Показать ещё ${appealCount(g.sources.length - rows.length)}`, "quiet") : "");
   }
   function problemStatus(g) {
     const state = rec(g).reopened ? 'returned' : workflow(g);
     const label = state === 'returned' ? 'Повторная проверка' : mine(g) ? 'У меня в работе' : statusNames[state];
     return `<span class="case-status" data-status="${h(state)}">${h(label)}</span>`;
   }
+  function actionSet(g){
+    const r=rec(g)
+    const {primary,transfer,notes,extra}=office.tools(g,r)
+    const {signal,details,button}=decisions.card(g,r)
+    const showIncident=signal&&button
+    const alongside=showIncident?button:transfer
+    if(showIncident)extra.push(transfer)
+    else extra.push(button)
+    extra.push(decisions.editButton(g))
+    const other=extra.join('')
+    const more=other?`<button class="quiet" type="button" aria-haspopup="dialog" data-act="other-actions">Ещё ${icon('down')}</button>`:''
+    const ask=btn("assistant","Спросить ИИ-ассистента","quiet ask-assistant","chat")
+    const buttons=`<div class="actions next-actions">${primary}${alongside}<div class="support-actions">${ask}${more}</div></div>`
+    return {extra:other,details,notes,buttons,signal}
+  }
   function reading(g) {
-    if(!g)return '';
-    const r = rec(g), isScoped = range && scopeCount(g) !== g.sources.length;
-    const why = g.sources.length > 1 ? `<div class="explain"><button class="quiet" id="reasonBtn" data-pop="reason" aria-expanded="false">${icon("help")}Почему связаны?</button></div>` : "";
-    return `<div class="badgeline"><span class="submeta">${h(g.category)}${g.type!=="Без типа"?" / "+h(g.type):""}</span></div><div class="titleline"><h2>${h(g.title)}</h2>${problemStatus(g)}${safety(g) ? '<span class="risk">Риск для безопасности</span>' : ""}</div><div class="facts"><span>${h(loc(g))}</span></div><div class="statebox"><strong>${metricPeriod(g)}</strong>${isScoped ? `<small>За период: ${scopeCount(g)}</small>` : ""}${why}</div>
- <div class="decision"><div><span class="label">${icon("checklist")}Что проверить</span><p>${h(g.recommendation)}</p></div><div><span class="label">${icon("unit")}${r.to||!service.me.admin ? "Подразделение" : "Кому передать"}</span><p>${h(dest(g) ? deptName(dest(g)) : "Уточнить адресата")}</p>${r.assignee?`<p class="assignee">Исполнитель — ${h(r.assignee)}</p>`:''}${r.at?`<small class="updated">Обновлено ${stamp(g)}</small>`:''}</div></div>${decisions.card(g,r)}${office.tools(g,r)}<div class="actions">${btn("assistant", "Спросить ИИ-ассистента", "quiet ask-assistant", "chat")}</div>
- <div class="sectiontop"><h3>История обращений</h3>${decisions.editButton(g)}</div>${sourceHistory(g)}`;
+    if(!g)return ''
+    const r=rec(g),a=actionSet(g)
+    const why=g.sources.length>1?`<div class="explain"><button class="quiet" id="reasonBtn" data-pop="reason" aria-expanded="false">${icon('help')}Почему связаны?</button></div>`:''
+    const info=`<div class="decision"><div><span class="label">${icon("checklist")}${r.status==="done"?"Решение":"Что проверить"}</span><p>${h(r.status==="done"&&r.result?r.result:g.recommendation)}</p></div><div><span class="label">${icon("unit")}${r.to||!service.me.admin||r.assignee||r.status==='done'?"Подразделение":"Кому передать"}</span><p>${h(dest(g)?deptName(dest(g)):"Уточнить адресата")}</p>${r.assignee?`<p class="assignee">Исполнитель — ${h(r.assignee)}</p>`:''}${r.at?`<small class="updated">Обновлено ${stamp(g)}</small>`:''}</div></div>`
+    return `<div class="badgeline"><span class="submeta">${h(g.category)}${g.type!=="Без типа"?" / "+h(g.type):""}</span></div><div class="titleline"><h2>${h(g.title)}</h2>${problemStatus(g)}${safety(g)?'<span class="risk">Риск для безопасности</span>':""}</div><div class="facts"><span>${h(loc(g))}</span></div>
+    ${a.signal}${a.notes?`<div class="office-tools">${a.notes}</div>`:''}${info}${a.buttons}
+    <div class="sectiontop history-title"><div><h3>${metricPeriod(g)}</h3>${range&&scopeCount(g)!==g.sources.length?`<small>За период выбрано ${scopeCount(g)}</small>`:''}</div>${why}</div>${sourceHistory(g)}
+    ${a.details?`<div class="case-hints">${a.details}</div>`:''}`
   }
   function evidence(g) {
     if(g.aiEvidence)return `<p>${h(basis(g))}</p><p>«${h(g.aiEvidence.quote)}»</p><button class="ref" data-cite="${h(g.aiEvidence.id)}">${h(g.aiEvidence.id)}</button>`;
@@ -1697,14 +1716,22 @@ async function submitFile(){
     const personal='<button class="quiet mine-toggle" data-statusfilter="'+(own?'':'mine')+'" aria-pressed="'+own+'">Мои задачи</button>'
     return '<div class="sectiontabs" aria-label="Очередь проблем">'+tabs+'</div><div class="narrow-status">'+popTrigger('queue',status&&!own?active[1]:'Все статусы')+personal+'</div>'
   }
-  var riskOnly = false, attentionOnly = false;
+  let quickFilter = "";
   const needsAttention = (g) => workflow(g) === "new" && (!dest(g)||rec(g).reopened||g.type==="Без типа");
   var chartOrder = "appeals";
   Object.assign(iconPaths, { logout: '<path d="M10 4H5v16h5m5-13 5 5-5 5m5-5H9"/>', alert: '<path d="m12 3 10 17H2L12 3Zm0 6v4m0 3v.2"/>', layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-8 9 8 4 8-4m-16 4 8 4 8-4"/>', checklist: '<path d="m3 7 2 2 4-5m2 3h10M3 16l2 2 4-5m2 3h10"/>', unit: '<path d="M3 21h18M5 21V7l10-4v18m0-12h4v12M8 9h1m2-1h1m-4 5h1m2-1h1"/>', arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>', note: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8m-8 4h8m-8 4h5"/>' });
+  iconPaths.pulse='<path d="M2 12h5l3-9 4 18 3-9h5"/>'
+  const quickFilters={
+    "risk-only": {label:"С риском",title:"С риском для безопасности",glyph:"alert",matches:safety},
+    "attention-only": {label:"Требуют внимания",title:"Без типа, без подразделения или на повторной проверке",glyph:"help",matches:needsAttention},
+    "incidents-only": {label:"Сбои и всплески",title:"Подтверждённые сбои и всплески обращений",glyph:"pulse",matches:decisions.incident}
+  }
   function quickStats() {
-    const riskCount = groups.filter(safety).length;
-    const attentionCount=groups.filter(needsAttention).length;
-    return `<section class="summarystrip" aria-label="Общая статистика"><div>${icon("layers")}<strong>${integer.format(groups.length)}</strong> <span>${countWord(groups.length, problemForms)}</span></div><div>${icon("note")}<strong>${integer.format(raw.length)}</strong> <span>${countWord(raw.length, appealForms)}</span></div>${riskCount||riskOnly ? `<button data-act="risk-only" aria-label="С риском для безопасности, ${riskCount}" aria-pressed="${riskOnly}">${icon("alert")}<strong>${riskCount}</strong><span>С риском<span class="risk-suffix"> для безопасности</span></span></button>` : ""}${attentionCount||attentionOnly?`<button data-act="attention-only" aria-pressed="${attentionOnly}" title="Без типа, без подразделения или на повторной проверке">${icon("help")}<strong>${attentionCount}</strong><span>${countWord(attentionCount,['Требует','Требуют','Требуют'])} внимания</span></button>`:""}</section>`;
+    const buttons=Object.entries(quickFilters).map(([act,{label,title,glyph,matches}])=>{
+      const count=groups.filter(matches).length
+      return `<button data-act="${act}" aria-pressed="${quickFilter===act}" title="${title}" aria-label="${label}, ${count}. ${title}">${icon(glyph)}<span>${label}</span><strong>${count}</strong></button>`
+    })
+    return `<section class="summarystrip" aria-label="Быстрые фильтры">${buttons.join('')}</section>`
   }
   function choices(items) {
     let previous = "";
@@ -1713,23 +1740,24 @@ async function submitFile(){
       previous = k;
       const room=g.room?`<span class="room-name">${g.building?'ауд.':'Ауд.'} ${h(g.room)}</span>`:''
       const place2 = [h(g.building),room].filter(Boolean).join(', ')||h(g.category);
-      return section + `<button class="problemrow pr" data-group="${h(g.id)}" aria-pressed="${g.id === current}"><span><span class="problem-heading"><strong>${h(g.title)}</strong>${problemStatus(g)}</span><span class="rowcontext">${place2}</span></span><span class="n" aria-label="${appealCount(scopeCount(g))}">${scopeCount(g)}</span></button>`;
-    }).join("") || '<p class="emptybox">Подходящих проблем нет. Измените условия поиска или фильтры.</p>';
+      return section + `<button class="problemrow pr" data-group="${h(g.id)}" aria-pressed="${g.id === current}"><span><span class="problem-heading"><strong>${h(g.title)}</strong>${quickFilter==="incidents-only"?`<span class="case-status incident-state">${decisions.active(g)?"Сбой подтверждён":"Всплеск"}</span>`:problemStatus(g)}</span><span class="rowcontext">${place2}</span></span><span class="n" aria-label="${appealCount(scopeCount(g))}">${scopeCount(g)}</span></button>`;
+    }).join("") || '<p class="emptybox">Подходящих проблем нет. Измените фильтры или запрос.</p>';
   }
   function overview() {
-    const head=heading("Обзор",actionsTop())+(service.me.department?'<div class="unit-caption">'+h(service.me.department)+'</div>':'')
+    const items = filtered()
+    const narrowed=range||status||quickFilter||topic2||department||query||importSelection
+    const total=integer.format(groups.length)
+    const stats=narrowed?`Найдено ${items.length} из ${total}${importSelection?(importSelection.created?' после импорта, новые':' после импорта, дополненные'):''}`:`${total} ${countWord(groups.length,problemForms)}<span class='appeals-total'>${appealCount(raw.length)}</span>`
+    const head=`<div class="screenhead focus-head"><h1>Обзор</h1><div class="focus-totals"><span role="status">${stats}</span>${narrowed?btn("reset","Сбросить","plain"):""}</div>${actionsTop()}${mobileMenuButton()}</div>`+(service.me.department?'<div class="unit-caption">'+h(service.me.department)+'</div>':'')
     if(!raw.length&&!service.me.admin)return head+'<section class="emptybox"><h2>Пока нет обращений</h2></section>'
     if(!raw.length)return head + '<section class="emptybox"><h2>Пока нет обращений</h2><p>Импортируйте CSV, чтобы увидеть проблемы и исходные обращения.</p></section>';
-    const items = filtered();
     if (!items.some((g) => g.id === current) && items.length) {
       current = items[0].id;
       historyCount = 3;
       selectedSource = "";
     }
     const list = `<section class="browse" aria-label="Проблемы">${statusTabs()}<div class="queuewrap" id="choices">${choices(items)}</div></section>`;
-    const narrowed=range||status||attentionOnly||riskOnly||topic2||department||query||importSelection
-    const count=narrowed?`<p class="result-count" role="status">Найдено ${items.length} из ${groups.length}</p>`:''
-    return head + quickStats() + decisions.alerts() + scopeTools() + count + `<div class="${mode === "mix" ? "mixgrid" : "panelgrid"}">${list}<article id="reading" class="reading ${mode === "mix" ? "mixread" : ""}">${reading(items.length ? group() : null)}</article></div>`;
+    return head + scopeTools() + `<div class="${mode === "mix" ? "mixgrid" : "panelgrid"}">${list}<article id="reading" class="reading ${mode === "mix" ? "mixread" : ""}">${reading(items.length ? group() : null)}</article></div>`;
   }
   function paginated(total) {
     if (total < 2) return "";
@@ -1843,7 +1871,7 @@ async function submitFile(){
       const list=el('choices'),row=list?.querySelector('[aria-pressed=true]')
       if(row&&!listOnly()){
         const delta=row.getBoundingClientRect().top-list.getBoundingClientRect().top
-        if(delta+row.offsetHeight>list.clientHeight)list.scrollTop=delta-list.clientHeight/2
+        if(delta+row.offsetHeight>list.clientHeight)list.scrollTop=delta-(list.clientHeight-row.offsetHeight)/2
       }
     }
     else if (page === "detail") el("workspace").innerHTML = `<div class="fullread"><nav class="crumbs" aria-label="Хлебные крошки"><button data-act="back">${viewNames[origin]}</button>${icon("next")}<span aria-current="page">${h(group().title)}</span>${mobileMenuButton()}</nav><article class="reading" id="reading">${reading(group())}</article></div>`;
@@ -1868,7 +1896,7 @@ async function submitFile(){
   let routeId = 0;
   let nextRouteId = 1;
   function routeSnapshot() {
-    return {page, current, origin, originSource, selectedSource, historyCount, status, topic2, department, range, query, riskOnly, attentionOnly, importSelection, appealQuery, appealPage, chartOrder, savedQueue, savedScroll, scroll:el("workspace").scrollTop, queue:el("choices")?.scrollTop || 0};
+    return {page, current, origin, originSource, selectedSource, historyCount, status, topic2, department, range, query, quickFilter, importSelection, appealQuery, appealPage, chartOrder, savedQueue, savedScroll, scroll:el("workspace").scrollTop, queue:el("choices")?.scrollTop || 0};
   }
   function rememberScreen() { routes.set(routeId, routeSnapshot()); }
   function pushScreen() {
@@ -1885,7 +1913,7 @@ async function submitFile(){
     routeId = event.state.uniPulseRoute;
     if (el("modal").open) el("modal").close();
     resetChat();
-    ({page,current,origin,originSource,selectedSource,historyCount,status,topic2,department,range,query,riskOnly,attentionOnly,importSelection,appealQuery,appealPage,chartOrder,savedQueue,savedScroll} = next);
+    ({page,current,origin,originSource,selectedSource,historyCount,status,topic2,department,range,query,quickFilter,importSelection,appealQuery,appealPage,chartOrder,savedQueue,savedScroll} = next);
     if (!group()) { current = groups[0]?.id || ""; if(page === "detail") page = home; }
     render();
     if (returnSource && page === "appeals") document.querySelector('[data-open-source="' + CSS.escape(returnSource) + '"]')?.focus({preventScroll:true});
@@ -1897,7 +1925,7 @@ async function submitFile(){
     resetChat();
     page = p;
     selectedSource = source;
-    historyCount = source ? Math.max(3, group().sources.findIndex(s => s.id === source) + 1) : 3;
+    historyCount = source ? Math.max(3, group().sources.length - group().sources.findIndex(s => s.id === source)) : 3;
     render();
     el("workspace").scrollTo(0, 0);
   }
@@ -2076,6 +2104,7 @@ async function submitFile(){
     selectedSource = "";
     historyCount = 3;
     current = g.id;
+    el("reading").scrollTop=0;
     for (const row of document.querySelectorAll("[data-group]")) row.setAttribute("aria-pressed", String(row.dataset.group === current));
     el("reading").innerHTML = reading(g);
 
@@ -2160,6 +2189,7 @@ async function submitFile(){
       if(row && (!window.getSelection() || window.getSelection().isCollapsed)) openSourceRecord(row.dataset.source);
       return;
     }
+    if(b.closest('.other-actions'))el('modal').close()
     if(b.dataset.decision){decisions.click(b);return}
     if(b.dataset.work){office.change(group(),rec(group()),b.dataset.work,b.dataset.ticket);return}
     if(b.dataset.axis){
@@ -2241,7 +2271,7 @@ async function submitFile(){
     }
     if (b.dataset.scopeTopic) {
       pushScreen();
-      riskOnly = false; attentionOnly = false;
+      quickFilter = "";
       importSelection = null;
       topic2 = b.dataset.scopeTopic;
       department = "";
@@ -2282,7 +2312,7 @@ async function submitFile(){
         document.querySelector('.filter-sheet')?.focus({preventScroll:true})
         break
       case "app-menu": {
-        const files = [home, "appeals", "analytics"].includes(page) ? (service.me.admin?btn("load", "Импорт обращений", "quiet", "filePlus"):"") + btn("download", "Экспорт CSV", "quiet", "export") : "";
+        const files = ["appeals", "analytics"].includes(page) ? (service.me.admin?btn("load", "Импорт обращений", "quiet", "filePlus"):"") + btn("download", "Экспорт CSV", "quiet", "export") : "";
         openModal("Действия", "", `<div class="app-actions">${service.me.admin?UniNav.menu("",true):UniNav.personal()}${files}${btn("confirm-logout", "Выйти из UniPulse", "quiet", "logout")}</div>`);
         break;
       }
@@ -2295,12 +2325,10 @@ async function submitFile(){
       case "login":
         localSession(false);
         break;
+      case "incidents-only":
       case "attention-only":
       case "risk-only": {
-        const attention = act === "attention-only";
-        const next = attention ? !attentionOnly : !riskOnly;
-        riskOnly = !attention && next;
-        attentionOnly = attention && next;
+        quickFilter = quickFilter===act ? "" : act;
         refreshFilter();
         document.querySelector('[data-act="'+act+'"]')?.focus({preventScroll:true});
         break;
@@ -2319,23 +2347,31 @@ async function submitFile(){
         if (page !== home) pushScreen();
         importSelection = {created:act === "slice-new", ids:act === "slice-new" ? importSlices.created : importSlices.existing};
         topic2 = department = query = status = "";
-        riskOnly = attentionOnly = false;
+        quickFilter = "";
         range = null;
         state.page = 1;
         showPage(home);
         break;
       case "reset":
+        range=null;status=quickFilter="";
         importSelection = null;
         topic2 = department = query = "";
         refreshFilter();
         el("search")?.focus({preventScroll:true});
         break;
-      case "more-history":
-        historyCount += 8;
+      case "more-history": {
+        const firstNew=group().sources.at(-historyCount-1)?.id
+        historyCount=group().sources.length
         const open=!!document.querySelector('#reading .threads[open]')
-        el("reading").innerHTML = reading(group());
+        el("reading").innerHTML=reading(group())
         if(open)document.querySelector('#reading .threads').open=true
-        break;
+        if(firstNew)el('msg-'+firstNew)?.focus({preventScroll:true})
+        break
+      }
+      case "other-actions":
+        openModal("Другие действия",group().title,'<div class="app-actions other-actions">'+actionSet(group()).extra+'</div>')
+        el('modal').querySelector('.other-actions button')?.focus({preventScroll:true})
+        break
       case "assistant":
         chatOpener = b;
         if (selectedSource && !quote && !(clipsByGroup.get(current)?.length)) {
@@ -2483,7 +2519,7 @@ async function submitFile(){
     }
   }
   function useSnapshot(snapshot){
-    for(const k of ['groups','reviews','alerts','solutions','publicTypes'])if(snapshot[k])service[k]=snapshot[k]
+    for(const k of ['groups','reviews','alerts','restoredIds','solutions','publicTypes'])if(snapshot[k])service[k]=snapshot[k]
     raw=snapshot.appeals;reviews=snapshot.reviews;if(snapshot.revision)service.revision=snapshot.revision;if(snapshot.linked)service.linked=snapshot.linked;if(snapshot.permissionsById)service.permissionsById=snapshot.permissionsById;rebuild(snapshot.groups);
   }
   function restoreTurns(turns){
@@ -2570,6 +2606,7 @@ async function submitFile(){
   history.replaceState({uniPulseRoute:routeId}, "", location.pathname);
   history.scrollRestoration = "manual";
   function syncViewport() {
+    el("workspace").classList.toggle("two-panes", !listOnly());
     const viewport = window.visualViewport;
     if (!viewport || viewport.scale !== 1) return;
     if (!modalChat()) {

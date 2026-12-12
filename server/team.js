@@ -7,18 +7,25 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
    const parts=[],can=policy(g)
    if(r.reopened)parts.push('<p class="return-label">Заявитель сообщил, что проблема осталась</p>')
    if(r.reason)parts.push('<p>Причина передачи — '+h(r.reason)+'</p>')
-   if(r.result)parts.push('<p>Результат — '+h(r.result)+'</p>')
    const tickets=service.linked[g.id]||[]
    if(tickets.some(t=>t.interrupted))parts.push('<p class="return-label">Проблема мешает провести занятие</p>')
-   const actions=[]
    const allowed=status=>can.statuses.includes(status)
-   if(allowed('working'))actions.push(trigger('Взять в работу','take','',true))
-   if(allowed('done')&&!service.alerts.some(a=>a.id===g.id))actions.push(trigger('Завершить работу','done','',!allowed('working')))
-   if(allowed('sent'))actions.push(trigger(r.status==='sent'?'Передать дальше':'Передать','sent'))
-   if(can.assign&&service.team.some(a=>a.unit===g.ownerId&&a.login!==r.assignee&&a.login!==me.login))actions.push(trigger('Назначить','assign'))
-   if(can.classify)actions.push(trigger('Изменить тип','classify'))
-   if(allowed('new'))actions.push(trigger('Вернуть на разбор','new','',r.status==='done'))
-   if(actions.length)parts.push('<div class="actions">'+actions.join('')+'</div>')
+   const extra=[]
+   let primary=''
+   if(allowed('working'))primary=trigger('Взять в работу','take','',true)
+   if(allowed('done')&&!service.alerts.some(a=>a.id===g.id)){
+     const done=trigger('Завершить работу','done','',!primary)
+     if(primary)extra.push(done)
+     else primary=done
+   }
+   const transfer=allowed('sent')?trigger(r.status==='sent'?'Передать дальше':'Передать','sent'):''
+   if(can.assign&&service.team.some(a=>a.unit===g.ownerId&&a.login!==r.assignee&&a.login!==me.login))extra.push(trigger('Назначить','assign'))
+   if(can.classify)extra.push(trigger('Изменить тип','classify'))
+   if(allowed('new')){
+     const reopen=trigger('Вернуть на разбор','new','',r.status==='done')
+     if(r.status==='done')primary=reopen
+     else extra.push(reopen)
+   }
    if(tickets.length){
      const latest=tickets.flatMap(t=>t.messages.map(m=>({...m,id:t.id}))).filter(m=>m.kind==='answer').sort((a,b)=>b.stamp.localeCompare(a.stamp))[0]
      if(latest)parts.push('<p><strong>Уточнение '+h(latest.id)+'</strong><br>'+h(latest.body)+'</p>')
@@ -28,7 +35,7 @@ window.createWorkspaceTools=({service,h,icon,api,openModal,notify,update,el,btn}
        (can.question?trigger('Запросить уточнение','question',t.id):'')+'</div>').join('')
      parts.push('<details class="threads"><summary>Связь с заявителями ('+tickets.length+')</summary>'+list+'</details>')
    }
-   return parts.length?'<div class="office-tools">'+parts.join('')+'</div>':''
+   return {primary,transfer,extra,notes:parts.join('')}
  }
  const option=(value,name,selected)=>'<button type="button" data-pick="'+h(value)+'" aria-pressed="'+selected+'"><span>'+h(name)+'</span><svg viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></svg></button>'
  function change(g,review,action,ticket){
