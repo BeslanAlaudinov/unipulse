@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#f2f2f2">
+  <title>Вход в UniPulse</title>
+  <style>@layer existing {
+    @font-face{font-family:Geist;src:url(/fonts/geist-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+    @font-face{font-family:Geist;src:url(/fonts/geist-cyrillic.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0400-052F,U+2116}
+    *{box-sizing:border-box}
+    body{margin:0;color:#141818;background:#f2f2f2;font:16px/1.5 Geist,system-ui,sans-serif}
+    main{padding:20px;min-height:100dvh;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px}
+    .access,.visual{border-radius:32px}
+    .access{display:grid;align-content:center;justify-items:center;position:relative;background:#fff;padding:80px 24px}
+    .brand{position:absolute;top:28px;left:32px;font-size:22px;font-weight:600;letter-spacing:-.06em}
+    form{width:min(100%,360px)}
+    h1{font-size:clamp(28px,2.4vw,36px);line-height:1.15;letter-spacing:-.045em;font-weight:600;margin:0 0 32px}
+    label{display:grid;gap:8px;margin-bottom:16px;font-size:14px;font-weight:500}
+    input,button{font:inherit;border:0}
+    input{padding:12px 16px;min-height:48px;width:100%;border-radius:12px;background:#f3f4f3;color:inherit;font-size:16px}
+    .password{position:relative}
+    .password input{padding-right:104px}
+    .password button{position:absolute;right:4px;top:4px;border-radius:12px;background:transparent;height:40px;padding:0 12px;font-size:14px;color:#414147;cursor:pointer}
+    .password button:is(:hover,:focus-visible){background:#dcdce0;outline:none}
+    label[for=password]{margin-bottom:8px}.password{margin-bottom:16px}
+    .enter{width:100%;height:48px;border-radius:24px;color:#fff;background:#2ebd7f;cursor:pointer;font-weight:600;margin-top:8px}
+    .enter:hover,.enter:focus-visible{outline:none;background:#39cb8b}
+    .error{font-size:14px;color:#b22737;margin:0 0 8px}.error:empty{display:none}
+    .visual{position:relative;isolation:isolate;overflow:hidden;min-height:0;
+      background:radial-gradient(ellipse at 12% -12%,#b1fbdb 0,transparent 58%),linear-gradient(155deg,#6de1a9 2%,#49cf95 52%,#1b9566 100%)}
+    .stack{position:absolute;inset:0 0 144px;overflow:hidden;container-type:size;mask-image:linear-gradient(transparent,#000 6% 94%,transparent)}
+    .card{--offset:0px;--scale:1;--alpha:1;position:absolute;top:50%;left:50%;width:min(632px,calc(100% - 16px));height:112px;padding:8px 36px 8px 16px;
+      display:grid;grid-template-rows:auto minmax(0,max-content);align-content:center;gap:4px;border-radius:16px;background:white;color:#18251f;
+      transform:translate(-50%,calc(-50% + var(--offset))) scale(var(--scale));opacity:var(--alpha);
+      transition:transform 540ms cubic-bezier(.22,1,.36,1),opacity 540ms ease-out}
+    .card[data-slot="-3"],.card[data-slot="3"]{--scale:.64;--alpha:0}
+    .card[data-slot="-2"],.card[data-slot="2"]{--scale:.74;--alpha:.21}
+    .card[data-slot="-1"],.card[data-slot="1"]{--scale:.88;--alpha:.49}
+    .card[data-slot="0"]{z-index:2}
+    .meta{display:flex;align-items:center;gap:8px;color:#45574f;font-size:12px;font-weight:500}
+    .meta span+span{background:#f1f3f2;padding:2px 8px;border-radius:8px}
+    .card p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:0;font-size:clamp(14px,1.15vw,18px);line-height:1.35;letter-spacing:-.015em}
+    .card svg{position:absolute;right:16px;align-self:center;top:calc(50% - 8px);width:16px;height:16px;color:#53665c}
+    .caption{position:absolute;bottom:28px;left:32px;margin:0;color:#fff;font-weight:500;line-height:1.06;font-size:44px;letter-spacing:-.055em}
+    @media(prefers-reduced-motion:reduce){.card{transition:none}}
+    @media(min-width:721px) and (max-width:1050px){.caption{font-size:clamp(23px,3.3vw,34px);left:20px;bottom:24px}.card{padding:8px 28px 8px 16px}.card svg{right:8px}}
+    @media(max-width:767px),(max-width:960px) and (max-height:500px){
+      main{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr}
+      .visual{display:none}
+      .access{padding:64px 24px 24px}.brand{top:16px;left:24px;font-size:18px}
+      h1{font-size:26px;margin:0 0 16px}label{gap:4px;margin-bottom:8px}
+    }
+    @media(min-width:768px) and (max-width:1100px) and (orientation:portrait){
+      main{grid-template-columns:1fr;grid-template-rows:minmax(400px,3fr) minmax(280px,2fr)}
+      .access form{width:min(100%,400px)}
+      .caption{left:32px;bottom:24px;font-size:32px}
+      .stack{inset:0 0 100px}
+      .card{width:min(75%,520px)}
+    }
+  }</style><link rel="stylesheet" href="../server/buttons.css">
+</head>
+<body><main>
+  <section class="access"><div class="brand">UniPulse</div>
+    <form action="/login" method="post"><h1>Вход в UniPulse</h1>
+      <label>Логин<input name="login" autocomplete="username" maxlength="64" required autocapitalize="none" spellcheck="false" enterkeyhint="next"></label>
+      <label for="password">Пароль</label>
+      <div class="password"><input id="password" name="password" type="password" autocomplete="current-password" enterkeyhint="go" required>
+      <button type="button" aria-controls="password" aria-pressed="false">Показать</button></div>
+      <p class="error" role="alert">ERROR_MESSAGE</p><button class="enter primary-action" type="submit">Войти</button>
+    </form>
+  </section>
+  <aside class="visual"><div class="stack" aria-hidden="true"></div>
+    <p class="caption">Пульс кампуса<br>в каждом обращении</p>
+  </aside>
+</main>
+<script>
+  const password=document.querySelector('#password'),toggle=document.querySelector('.password button');
+  toggle.onclick=()=>{
+    const show=password.type==='password';
+    password.type=show?'text':'password';
+    toggle.textContent=show?'Скрыть':'Показать';
+    toggle.setAttribute('aria-pressed',String(show));
+  };
+  if (matchMedia("(pointer:fine)").matches) {
+    const login=document.querySelector("[name=login]");
+    (login.value?password:login).focus();
+  }
+  const examples=[
+    ['Студент','Почта','У стола в аудитории 3-29 болтается розетка'],
+    ['Преподаватель','Веб-форма','В расписании на одну пару указаны две аудитории'],
+    ['Студент','Веб-форма','В читальном зале пропадает Wi-Fi'],
+    ['Сотрудник','Почта','В аудитории 115 сломалась ручка двери'],
+    ['Студент','Мобильная форма','В личном кабинете не открывается справка'],
+    ['Преподаватель','Почта','Проектор в аудитории 204 теряет изображение'],
+    ['Студент','Веб-форма','В общежитии на третьем этаже нет горячей воды']
+  ];
+  const stack=document.querySelector('.stack');
+  const phone=matchMedia('(max-width:767px),(max-width:960px) and (max-height:500px)');
+  const cards=examples.map(([role,channel,text])=>{
+    const node=document.createElement('article');
+    node.className='card';
+    node.innerHTML='<div class="meta"><span>'+role+'</span><span>'+channel+'</span></div><p>'+text+'</p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m9 6 6 6-6 6"/></svg>';
+    stack.append(node);
+    return node;
+  });
+  let center=0, timer;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  function place(){
+    const middle=Math.floor(cards.length/2);
+    const ordered=Array.from({length:cards.length},(_,i)=>cards[(center+i-middle+cards.length)%cards.length]);
+    const gap=12;
+    const heights=ordered.map((card,i)=>{
+      card.dataset.slot=i-middle;
+      const style=getComputedStyle(card);
+      return parseFloat(style.height)*Number(style.getPropertyValue('--scale'));
+    });
+    let edge=-heights.slice(0,middle).reduce((sum,h)=>sum+h+gap,0)-heights[middle]/2;
+    ordered.forEach((card,i)=>{
+      card.style.setProperty('--offset',(edge+heights[i]/2)+'px');
+      edge+=heights[i]+gap;
+    });
+  }
+  function schedule(){
+    clearInterval(timer);
+    if(!phone.matches&&!reduce.matches&&!document.hidden)timer=setInterval(()=>{center=(center+1)%cards.length;place()},2800);
+  }
+  const sizes=new ResizeObserver(place);
+  sizes.observe(stack);
+  cards.forEach(card=>sizes.observe(card));
+  document.fonts.ready.then(place);
+  document.addEventListener('visibilitychange',schedule);
+  reduce.addEventListener('change',schedule);
+  phone.addEventListener('change',schedule);
+  place();schedule();
+</script><script src="../server/button-light.js"></script></body></html>

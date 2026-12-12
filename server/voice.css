@@ -1,0 +1,51 @@
+.voice-actions, .voice-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.voice-actions[hidden], .voice-row[hidden], .voice-row [hidden], .voice-error:empty { display: none !important; }
+button.voice-button {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--action-ink);
+  background: white;
+  cursor: pointer;
+}
+button.voice-button svg { width: 22px; height: 22px; pointer-events: none; }
+button.voice-button:enabled:hover { background: #e2e2e6; }
+button.voice-button:focus-visible { background: #d3d4d9; outline: none; }
+button.voice-button:disabled { opacity: .5; cursor: default; }
+button.voice-send { background: var(--action-accent); color: white; }
+button.voice-send:enabled:hover { background: #29b679; }
+button.voice-send:focus-visible { background: #167747; }
+.voice-row { font-size: 14px; line-height: 20px; }
+.voice-row canvas { width: 0; min-width: 0; flex: 1; height: 32px; }
+.voice-row [role=status] { flex: 1; }
+.voice-recording { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+.voice-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.voice-time::before { content: ''; display: inline-block; vertical-align: 2px; margin-right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #ce3538; }
+.voice-error { color: #b4242b; font-size: 14px; line-height: 20px; text-align: left; }
+.voice-description { position: relative; }
+.voice-description:has(.voice-actions) textarea { padding-right: 60px; }
+.voice-description .voice-actions { position: absolute; top: 8px; right: 8px; }
+.voice-description .voice-row { margin-top: 6px; padding: 6px 8px; background: #f3f3f5; border-radius: 26px; }
+.voice-description .voice-error { margin-top: 6px; }
+.label > label[for=ticketText] { font-size: 14px; font-weight: 500; }
+@media (max-width: 768px), (pointer: coarse) {
+  button.voice-button { width: 44px; height: 44px; }
+  .voice-row { gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-row canvas { display: none; }
+  .voice-recording { position: static; clip-path: none; height: auto; width: auto; }
+}
