@@ -1669,11 +1669,16 @@ async function submitFile(){
       return head + sourceRow(s);
     }).join("") + (rows.length < g.sources.length ? btn("more-history", `Ещё ${Math.min(8, g.sources.length - rows.length)}`, "quiet") : "");
   }
+  function problemStatus(g) {
+    const state = rec(g).reopened ? 'returned' : workflow(g);
+    const label = state === 'returned' ? 'Повторная проверка' : mine(g) ? 'У меня в работе' : statusNames[state];
+    return `<span class="case-status" data-status="${h(state)}">${h(label)}</span>`;
+  }
   function reading(g) {
     if(!g)return '';
     const r = rec(g), isScoped = range && scopeCount(g) !== g.sources.length;
     const why = g.sources.length > 1 ? `<div class="explain"><button class="quiet" id="reasonBtn" data-pop="reason" aria-expanded="false">${icon("help")}Почему связаны?</button></div>` : "";
-    return `<div class="badgeline"><span class="submeta">${h(g.category)}${g.type!=="Без типа"?" / "+h(g.type):""}</span><span class="read-status" data-status="${workflow(g)}">${statusNames[workflow(g)]}</span></div><div class="titleline"><h2>${h(g.title)}</h2>${safety(g) ? '<span class="risk">Риск для безопасности</span>' : ""}</div><div class="facts"><span>${h(loc(g))}</span></div><div class="statebox"><strong>${metricPeriod(g)}</strong>${isScoped ? `<small>За период: ${scopeCount(g)}</small>` : ""}${why}</div>
+    return `<div class="badgeline"><span class="submeta">${h(g.category)}${g.type!=="Без типа"?" / "+h(g.type):""}</span></div><div class="titleline"><h2>${h(g.title)}</h2>${problemStatus(g)}${safety(g) ? '<span class="risk">Риск для безопасности</span>' : ""}</div><div class="facts"><span>${h(loc(g))}</span></div><div class="statebox"><strong>${metricPeriod(g)}</strong>${isScoped ? `<small>За период: ${scopeCount(g)}</small>` : ""}${why}</div>
  <div class="decision"><div><span class="label">${icon("checklist")}Что проверить</span><p>${h(g.recommendation)}</p></div><div><span class="label">${icon("unit")}${r.to||!service.me.admin ? "Подразделение" : "Кому передать"}</span><p>${h(dest(g) ? deptName(dest(g)) : "Уточнить адресата")}</p>${r.assignee?`<p class="assignee">Исполнитель — ${h(r.assignee)}</p>`:''}${r.at?`<small class="updated">Обновлено ${stamp(g)}</small>`:''}</div></div>${decisions.card(g,r)}${office.tools(g,r)}<div class="actions">${btn("assistant", "Спросить ИИ-ассистента", "quiet ask-assistant", "chat")}</div>
  <div class="sectiontop"><h3>История обращений</h3>${decisions.editButton(g)}</div>${sourceHistory(g)}`;
   }
@@ -1706,8 +1711,7 @@ async function submitFile(){
       previous = k;
       const room=g.room?`<span class="room-name">${g.building?'ауд.':'Ауд.'} ${h(g.room)}</span>`:''
       const place2 = [h(g.building),room].filter(Boolean).join(', ')||h(g.category);
-      const stateLabel=rec(g).reopened?'Повторная проверка':mine(g)?'У меня в работе':statusNames[workflow(g)];
-      return section + `<button class="problemrow pr" data-group="${h(g.id)}" aria-pressed="${g.id === current}"><span><strong>${h(g.title)}</strong><span class="rowcontext">${place2}</span><span class="queue-state${rec(g).reopened?' returned':mine(g)?' mine':''}">${stateLabel}</span></span><span class="n" aria-label="${appealCount(scopeCount(g))}">${scopeCount(g)}</span></button>`;
+      return section + `<button class="problemrow pr" data-group="${h(g.id)}" aria-pressed="${g.id === current}"><span><span class="problem-heading"><strong>${h(g.title)}</strong>${problemStatus(g)}</span><span class="rowcontext">${place2}</span></span><span class="n" aria-label="${appealCount(scopeCount(g))}">${scopeCount(g)}</span></button>`;
     }).join("") || '<p class="emptybox">Подходящих проблем нет. Измените условия поиска или фильтры.</p>';
   }
   function overview() {

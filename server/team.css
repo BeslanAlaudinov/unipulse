@@ -59,7 +59,6 @@ a.ticket-photo{width:fit-content;padding:0;display:block}
  .toolsline .popwrap,.toolsline .popwrap button{max-width:100%;white-space:normal}
  .narrow-status button.quiet[data-pop=queue]{background:#f2f2f3}
 }
-.read-status{background:#f2f2f3;border-radius:12px;padding:8px 12px;font-size:14px;font-weight:500;white-space:nowrap}
 .railnav nav button.office-link[data-office="/my"]{margin-top:20px}
 @media(min-width:761px) and (max-width:1199px){.railnav nav button.office-link[data-office="/my"]{margin-top:12px}}
 
@@ -78,12 +77,13 @@ a.ticket-photo{width:fit-content;padding:0;display:block}
 #reading .office-tools .actions{display:flex;justify-content:flex-start}
 #reading .office-tools .actions button{white-space:normal}
 #reading .updated,#reading .decision .assignee{display:block;color:#606069;margin:8px 0 0;font-size:14px}
-#reading .read-status[data-status=done]{background:#e1f6ed;color:#106140}
-#reading .read-status[data-status=working]{background:#e9efff;color:#285092}
+#reading .titleline,#choices .problem-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px 12px}
+#reading .titleline h2{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+#reading .titleline .risk{align-self:center;line-height:16px}
+#choices .problem-heading{gap:4px 8px}
+#choices .problem-heading strong{min-width:0}
+#choices .pr .n{flex:none;white-space:nowrap;background:#fff;color:#101014;font-weight:600;min-width:24px;width:auto}
 #reading .ask-assistant{border-radius:24px;padding:10px 16px}
-#choices .pr .queue-state{display:block;color:#62626a;font-size:13px;font-weight:400;line-height:18px;margin-top:4px}
-#choices .queue-state.mine{color:#176847}
-#choices .queue-state.returned{color:#9e460f}
 #choices .pr>span:first-child{min-width:0;overflow-wrap:anywhere}
 #choices .pr .rowcontext{white-space:normal}
 .result-count{margin:0 0 12px;color:#61616a;font-size:14px}
