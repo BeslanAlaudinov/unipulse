@@ -13,10 +13,6 @@ body > #stage {
 #stage > #workspace { max-width:1580px; }
 #stage > #content { padding:32px; }
 #content .wrap { max-width:1516px; margin:auto; }
-#content .routing-info { max-width:68ch; margin:0 0 20px; }
-#content .auto-route { display:grid; grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr); }
-.auto-route svg { transform:rotate(180deg); }
-.auto-route span { overflow-wrap:anywhere; }
 .portal-actions { display:none; }
 
 .admin-menu { min-width:0; }
@@ -77,9 +73,6 @@ body > #stage {
   .inline-menu { flex:1; }
   .inline-menu summary,.app-actions>.personal-link { background:#f2f2f3; min-height:44px; border-radius:16px; }
   .portal-actions .exitbutton { min-height:44px; }
-  #content .auto-route { grid-template-columns:1fr; gap:4px; padding-block:16px; }
-  .auto-route svg { display:none; }
-  .auto-route>span::before { content:"Ответственные — "; }
   #rail:not(.work-rail) { display:flex; flex-direction:row; gap:8px; justify-content:space-around; align-items:center; padding:4px 8px max(4px,env(safe-area-inset-bottom)); }
   #rail:not(.work-rail) :is(.space,strong) { display:none; }
   #rail:not(.work-rail) .personal-link { font-size:12px; flex-direction:column; gap:4px; padding:8px; }

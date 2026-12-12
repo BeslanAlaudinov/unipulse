@@ -118,21 +118,17 @@ export function workspace(login:string){
 }
 export function directory(login:string){
   requireAdmin(login)
-  const map=rules()
   const accounts=db.prepare(`SELECT a.login,a.role,a.unit,a.active,
     EXISTS(SELECT 1 FROM telegram t WHERE t.login=a.login AND t.chat IS NOT NULL) AS connected,
     (SELECT count(*) FROM reviews WHERE json_extract(payload,'$.status')='working'
       AND json_extract(payload,'$.assignee')=a.login) AS assigned
     FROM accounts a ORDER BY a.login`).all()
   return {accounts,
-    routes:[...new Set([...taxonomy.values()].map(x=>x.type))].map(type=>{
-      const t=catalog.find(t=>taxonomy.get(t.key)?.type===type)!
-      return {type,category:classifyType(t.key).category,unit:map.get(type)||'',defaultUnit:t.department}
-    }),events:db.prepare('SELECT * FROM events ORDER BY seq DESC LIMIT 150').all()}
+    events:db.prepare('SELECT * FROM events ORDER BY seq DESC LIMIT 150').all()}
 }
 export function administer(actor:string,b:any){
   requireAdmin(actor)
-  check(b.action!=='route','Маршруты доступны только для просмотра.')
+  check(b.action!=='route')
   check(typeof b.login==='string'&&/^[\p{L}\p{N}_.-]{1,64}$/u.test(b.login),'Логин до 64 символов без пробелов.',400)
   check(b.login!==actor,'Нельзя изменить собственные права здесь.',400)
   const existing=db.prepare('SELECT * FROM accounts WHERE login=?').get(b.login)

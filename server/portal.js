@@ -2,7 +2,7 @@
 'use strict'
 const $=s=>document.querySelector(s), admin=location.pathname==='/admin'
 const h=x=>String(x??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]))
-const paths={back:'M20 12H4m7-7-7 7 7 7',home:'M3 4h18v16H3z M9 4v16 M12 9h6m-6 4h4',user:'M4 20v-1a8 7 0 0 1 16 0v1 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',note:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6m-6 4h4',add:'M12 5v14 M5 12h14',close:'M6 6l12 12M6 18 18 6',logout:'M9 4H4v16h5m5-13 5 5-5 5m5-5H8',down:'m6 9 6 6 6-6',check:'m4 12 5 5 11-11',route:'M5 4v12a4 4 0 0 0 4 4h10m-4-4 4 4-4 4M5 8h14m-4-4 4 4-4 4',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l4 2',send:'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3'}
+const paths={back:'M20 12H4m7-7-7 7 7 7',home:'M3 4h18v16H3z M9 4v16 M12 9h6m-6 4h4',user:'M4 20v-1a8 7 0 0 1 16 0v1 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',note:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6m-6 4h4',add:'M12 5v14 M5 12h14',close:'M6 6l12 12M6 18 18 6',logout:'M9 4H4v16h5m5-13 5 5-5 5m5-5H8',down:'m6 9 6 6 6-6',check:'m4 12 5 5 11-11',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l4 2',send:'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3'}
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
 const btn=(a,t,id='',cls='',i='')=>'<button type="button" class="'+cls+'" data-do="'+a+'" data-id="'+h(id)+'">'+(i?icon(i):'')+h(t)+'</button>'
 const modal=$('#dialog'),main=$('#content')
@@ -265,12 +265,9 @@ function accountEntry(a){
 }
 function management(){
  if(tab==='events')return '<header><h1>Журнал действий</h1></header>'+data.events.map(e=>'<div class="entry"><div><strong>'+h(e.action)+'</strong><div class="meta"><span>'+h(e.actor)+'</span><span>'+h(e.target)+'</span></div></div><time>'+time(e.stamp)+'</time></div>').join('')+(data.events.length?'':'<p>Записей пока нет</p>')
- const users=tab==='people'
- const list=users?data.accounts.map(accountEntry).join(''):
- data.routes.map(r=>'<div class="entry auto-route"><div><strong>'+h(r.type)+'</strong><div class="meta">'+h(r.category)+'</div></div>'+icon('back')+'<span>'+h(unit(r.unit||r.defaultUnit)||'Нужно уточнить подразделение')+'</span></div>').join('')
- return '<header><h1>'+(users?'Аккаунты':'Маршруты обращений')+'</h1>'+(users?btn('add','Создать аккаунт','','primary-action','add'):'')+'</header>'+
- (users?'':'<p class="routing-info">UniPulse определяет тип проблемы и предлагает ответственное подразделение. Передать отдельную проблему в другой отдел можно в её карточке.</p>')+
- '<input type="search" id="search" aria-label="Поиск" placeholder="'+(users?'Логин, роль или подразделение':'Тип или подразделение')+'"><div class="list">'+list+'</div><p id="missing" hidden>Ничего не найдено</p>'
+ return '<header><h1>Аккаунты</h1>'+btn('add','Создать аккаунт','','primary-action','add')+'</header>'+
+ '<input type="search" id="search" aria-label="Поиск" placeholder="Логин, роль или подразделение"><div class="list">'+
+ data.accounts.map(accountEntry).join('')+'</div><p id="missing" hidden>Ничего не найдено</p>'
 }
 function manage(action,id){
  const a=data.accounts.find(x=>x.login===id)

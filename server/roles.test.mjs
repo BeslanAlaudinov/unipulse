@@ -39,7 +39,7 @@ test('Права, подача, общая проблема, переписка,
   for(const path of ['suggest','submit','reply','subscriptions','telegram']){
     await admin(path,{text:'Не работает проектор',types:[]},403)
   }
-  assert.ok((await admin('admin')).routes.some(r=>r.type==='Проекторы'))
+  assert.equal(Object.hasOwn(await admin('admin'),'routes'),false)
   for(const [login,role,unit] of [['one','student'],['two','teacher'],['local','staff','D12'],['other','staff','D02'],['guest','staff']]){
     await admin('admin',{action:'create',login,password:'pw',role,unit})
   }
@@ -70,6 +70,9 @@ test('Права, подача, общая проблема, переписка,
   assert.equal(own.tickets.length,1)
   assert.equal(own.tickets[0].interrupted,0)
   assert.equal(own.tickets[0].type,'Проекторы')
+  const projector=(await staff('state')).groups.find(g=>g.sources.some(s=>s.id===id))
+  assert.equal(projector.ownerId,'D12')
+  assert.equal(own.tickets[0].department,projector.department)
   assert.equal((await teacher('my')).tickets.length,0)
   assert.equal((await other('state')).groups.length,0)
   assert.ok(!(await other('/')).includes('мой текст'))

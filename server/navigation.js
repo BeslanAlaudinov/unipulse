@@ -1,6 +1,6 @@
 window.UniNav = (() => {
   const views = {overview:'Обзор', appeals:'Обращения', analytics:'Аналитика', agent:'ИИ-ассистент'}
-  const adminTabs = {people:'Аккаунты',rules:'Маршруты',events:'Журнал'}
+  const adminTabs = {people:'Аккаунты',events:'Журнал'}
   const icons = {
     overview:'M3 4h18v16H3z M9 4v16 M12 9h6m-6 4h4',
     appeals:'M3 4v5h5 M3 9a9 9 0 1 1 0 6 M12 7v5l4 2',
@@ -10,7 +10,6 @@ window.UniNav = (() => {
     down:'m6 9 6 6 6-6',
     my:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6m-6 4h5',
     people:'M4 20v-1a8 7 0 0 1 16 0v1 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
-    rules:'M5 4v12a4 4 0 0 0 4 4h10m-4-4 4 4-4 4M5 8h14m-4-4 4 4-4 4',
     events:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l4 2'
   }
   const glyph = key => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>'
