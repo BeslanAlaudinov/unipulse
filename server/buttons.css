@@ -8,15 +8,21 @@
   font-weight: 500;
   line-height: 16px;
   letter-spacing: normal;
-  background: #e6efff;
   color: #174ca6;
 }
-.case-status[data-status="sent"] { background: #efe7ff; color: #6939b0; }
-.case-status[data-status="working"] { background: #ffefd7; color: #984100; }
-.case-status[data-status="done"] { background: #dbf8e9; color: #096444; }
-.case-status[data-status="returned"] { background: #ffe6e3; color: #b22c27; }
+.case-status[data-status="sent"] { color: #6939b0; }
+.case-status[data-status="working"] { color: #984100; }
+.case-status[data-status="done"] { color: #096444; }
+.case-status[data-status="returned"] { color: #b22c27; }
+
+/* The foreground stays opaque, including on selected and hovered rows. */
+.case-status, .badge, body .tags .tag, .titleline .risk {
+  background: var(--chip-surface);
+}
 
 :root {
+  --chip-surface: color-mix(in srgb, currentColor 5%, transparent);
+  --action-radius: 14px;
   --action-accent: #2ebd7f;
   --action-ink: #141416;
   --action-soft: #f1f1f2;
@@ -36,7 +42,7 @@ button.primary-action {
   min-height: 40px;
   padding: 8px 16px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--action-radius);
   box-shadow: none;
   outline: none;
   background: var(--action-accent);
@@ -82,13 +88,30 @@ button.primary-action:disabled {
   border: 0;
   box-shadow: none;
 }
-.quiet:not(.primary-action):enabled:hover { background: var(--action-hover); }
+.quiet:not(.primary-action):where(:not([aria-pressed=true])):enabled:hover { background: var(--action-hover); }
 .quiet[data-pop]:enabled:hover { background: var(--action-soft); }
-.quiet:not(.primary-action):focus-visible, .square:not(.primary-action):focus-visible {
+.quiet:not(.primary-action):where(:not([aria-pressed=true])):focus-visible, .square:not(.primary-action):focus-visible {
   background: #dedee2;
   outline: none;
 }
-.quiet[data-pop]:not([data-pop="reason"]) { border-radius: 12px; }
+/* Shared text actions. Media and icon-only controls keep their own shapes. */
+body button:is(.primary-action,.quiet,.solid,.exitbutton,.app-menu,.danger,[data-do]):not(.square,.close,.voice-button),
+body .suggestions button, body .chartheading .sectiontabs, body .sectiontabs button,
+body .calendar .cal-actions button, body .action-link {
+  border-radius: var(--action-radius);
+}
+body .sectiontabs button[aria-pressed=true],
+body .numberpages button[aria-current=page],
+body .cal-grid button.cal-day.edge {
+  background: var(--action-ink);
+  color: white;
+}
+body .sectiontabs button[aria-pressed=true]:is(:hover,:focus-visible),
+body .numberpages button[aria-current=page]:is(:hover,:focus-visible),
+body .cal-grid button.cal-day.edge:is(:hover,:focus-visible) {
+  background: #44444a;
+  color: white;
+}
 .quiet[data-tone="done"]:is(:enabled,:hover) { background: var(--action-ink); color: white; }
 .quiet[data-tone="sent"]:is(:enabled,:hover) { background: var(--action-hover); }
 .quiet[data-tone="done"]:focus-visible, .quiet[data-tone="sent"]:focus-visible {
@@ -187,7 +210,6 @@ input:where(:not([type=hidden], [type=checkbox], [type=radio], [type=file], .sea
   .pop.pop-dept, .recipient-list { grid-template-columns: minmax(0, 1fr); }
 }
 
-.cal-grid .cal-day.edge { background: var(--action-ink); color: white; }
 .cal-grid .cal-day.inside:not(.edge) { background: var(--action-soft); color: var(--action-ink); }
 .cal-grid .cal-day:focus-visible { box-shadow: inset 0 -3px #8b8b92; outline: none; }
 .cal-grid .cal-day.edge:focus-visible { box-shadow: inset 0 -3px #afafb5; }
@@ -213,7 +235,7 @@ button.primary-action:disabled { opacity: 1; }
   display: inline-flex;
   align-items: stretch;
   background: var(--action-soft);
-  border-radius: 12px;
+  border-radius: var(--action-radius);
   min-width: 0;
   max-width: 100%;
 }

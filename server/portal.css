@@ -3,7 +3,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#fafafa;color:#121214;font:16px/1.5 Geist,Arial,sans-serif;display:grid;grid-template-columns:216px minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100dvh;padding:12px 12px 12px 0}
 a,button,input,textarea{font:inherit;color:inherit;text-decoration:none;border:0;outline:0}
-button,a{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;border-radius:20px;background:#f2f2f3;font-weight:500;font-size:14px}
+button,a{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;border-radius:var(--action-radius);background:#f2f2f3;font-weight:500;font-size:14px}
 button:hover,a:hover{background:#eaeaec}
 :focus-visible:where(:not(input,textarea,.picker summary)){outline:none;background:#dedee2}
 button:disabled{opacity:.55;cursor:default}
@@ -16,7 +16,7 @@ aside :is(a,button):focus-visible{background:#e2e2e6}
 aside :is(a,button){justify-content:start;padding:12px;background:transparent;border-radius:12px;gap:12px;flex-shrink:0}
 aside .current{background:#efeff0;font-weight:600}
 aside .space{margin-top:auto;padding:16px 12px;color:#666670;font-size:14px;overflow-wrap:anywhere}
-aside button.exitbutton{justify-content:center;border-radius:24px}
+aside button.exitbutton{justify-content:center;border-radius:var(--action-radius)}
 .wrap{max-width:1080px;margin:auto}
 header,.row,.actions,.meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header,.row{justify-content:space-between}
@@ -35,9 +35,9 @@ section+section{margin-top:32px}
 .ticket .actions{margin-top:4px}
 .ticket .reply{display:grid;gap:8px;background:white;padding:16px;border-radius:16px}
 .action-link{background:white}
-.badge{font-size:14px;padding:4px 12px;background:#ebebed;border-radius:16px;display:inline-flex}
-.good{background:#def7eb;color:#086b45}
-.wait{background:#fff1df;color:#a54706}
+.badge{font-size:14px;padding:4px 12px;border-radius:16px;display:inline-flex}
+.good{color:#086b45}
+.wait{color:#a54706}
 .danger,.error{color:#c52932}
 .danger{background:#fff1f2}
 .danger:hover{background:#ffe5e6}

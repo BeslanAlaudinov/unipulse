@@ -220,7 +220,7 @@ body[data-layout=mix] .pr:hover:not([aria-pressed=true]){background:var(--hover)
 body[data-layout=mix] .pr[aria-pressed=true],body[data-layout=mix] .pr[aria-pressed=true]:hover{background:var(--sheet);color:var(--ink);box-shadow:var(--drop-shadow-sm)}
 .pr .n,.pr[aria-pressed=true] .n{color:var(--ink);background:var(--soft);border-radius:var(--pill);font-variant-numeric:tabular-nums}
 .pr strong,.hitcard strong{font-weight:600;letter-spacing:-.014em}
-.sectiontabs button,.chartheading .sectiontabs,.calendar .cal-actions button,.numberpages button{border-radius:var(--pill)}.sectiontabs button{color:var(--muted);font-weight:500}.chartheading .sectiontabs{background:var(--soft)}.sectiontabs button[aria-pressed=true],.numberpages button[aria-current=page]{background:var(--ink);color:white;box-shadow:none}
+.numberpages button{border-radius:var(--pill)}.sectiontabs button{color:var(--muted);font-weight:500}.chartheading .sectiontabs{background:var(--soft)}.sectiontabs button[aria-pressed=true],.numberpages button[aria-current=page]{background:var(--ink);color:white;box-shadow:none}
 .pop,dialog,#assistantPanel{color:var(--ink);background:var(--sheet);border:0;box-shadow:var(--floating-surface-shadow)}.pop{border-radius:24px}.pop-topic,.pop-dept,.pop-calendar,dialog,#assistantPanel{border-radius:32px}.pop-state{border-radius:20px}.pop button{border-radius:12px}.pop button:hover,.pop button[aria-pressed=true]{background:var(--hover);color:var(--ink)}.pop-state button[aria-pressed=true]{font-weight:600}
 .cal-grid button.edge,.cal-grid button.edge:hover,.cal-actions button.solid:hover{background:var(--ink);color:white}.cal-grid button.inside:not(.edge){background:var(--soft)}.pop .cal-actions button.solid{background:var(--ink);color:white}dialog::backdrop{background:hsl(0 0% 0% / .32)}
 .reading .quiet[data-tone]{border-radius:var(--pill);background:var(--soft);color:var(--ink)}.reading .quiet[data-tone=done]{background:var(--ink);color:white}.reading .quiet[data-tone=sent]{background:hsl(var(--interactive-hover));color:var(--ink)}
@@ -230,7 +230,7 @@ body[data-layout=mix] .pr[aria-pressed=true],body[data-layout=mix] .pr[aria-pres
 .bartrack{background:var(--soft);border-radius:var(--pill)}.measure .bartrack i{background:var(--ink)}.measure.appeals .bartrack i{background:hsl(var(--brand))}
 #live:not(:empty){background:hsl(var(--toast-surface));color:white;border-radius:var(--overlay-radius);box-shadow:var(--toast-shadow)}
 .import-error .dialoghead h2,.import-error .dialoghead h2::before{color:var(--warning)}.import-error .dialoghead h2::before{background:hsl(var(--brand-muted))}
-@media(hover:hover){.quiet:where(:not([data-act=load])):hover:not(:disabled):not([aria-expanded=true]):not(.assistant-trigger),.drawerhead .square:hover{background:var(--hover)}.popwrap .quiet:hover{box-shadow:none}.exitbutton:hover,.solid:hover,.reading .assistant-trigger:hover,.chatcompose .square:hover{background-color:var(--ink);background-image:linear-gradient(160deg,hsl(0 0% 100% / .09),transparent 65%);color:white}}
+@media(hover:hover){.quiet:where(:not([data-act=load],[aria-pressed=true])):hover:not(:disabled):not([aria-expanded=true]):not(.assistant-trigger),.drawerhead .square:hover{background:var(--hover)}.popwrap .quiet:hover{box-shadow:none}.exitbutton:hover,.solid:hover,.reading .assistant-trigger:hover,.chatcompose .square:hover{background-color:var(--ink);background-image:linear-gradient(160deg,hsl(0 0% 100% / .09),transparent 65%);color:white}}
 @media(max-width:680px){#stage{border-radius:var(--radius-2xl)}#assistantPanel{border-radius:24px}}
 
 
@@ -257,12 +257,15 @@ body[data-layout=mix] .pr[aria-pressed=true],body[data-layout=mix] .pr[aria-pres
 .journalitems{width:100%;max-width:1120px}
 .journalitems .dayheader{margin:32px 0 12px}
 .journalitems .dayheader:first-child{margin-top:0}
-.journalitems .appealitem{position:relative;border:0;border-radius:12px;padding:16px;align-items:start;gap:20px}
-.journalitems .appealitem+.appealitem{margin-top:2px}
-.journalitems .appealitem+.appealitem::before{content:"";position:absolute;top:-1px;left:16px;right:16px;height:1px;background:var(--rule);pointer-events:none}
-.journalitems .appealitem:is(:hover,:focus-visible)::before,.journalitems .appealitem:is(:hover,:focus-visible)+.appealitem::before{opacity:0}
+.journalitems .appealitem{position:relative;border:0;border-radius:14px;padding:20px 16px;align-items:start;gap:20px}
+.journalitems .appealitem time{font-variant-numeric:tabular-nums;line-height:24px}
+.journalitems .appealitem .tags strong{font-weight:600}
+.journalitems .appealitem .tag{color:var(--muted)}
+.journalitems .appeal-id{margin-left:auto;font-variant-numeric:tabular-nums}
+.journalitems .appealitem .problem-link{color:var(--muted)}
+.journalitems .appealitem+.appealitem{margin-top:8px}
+.journalitems .appealitem+.appealitem::before{content:"";position:absolute;top:-4px;left:16px;right:16px;height:1px;background:rgb(20 20 24 / 11%);pointer-events:none}
 .journalitems .appealitem:is(:hover,:focus-visible){background:var(--hover)}
-.journalitems .appealitem:is(:hover,:focus-visible) .tag{background:transparent}
 .journalitems .appealitem>svg{align-self:center;justify-self:center}
 .journalitems .appealtext{margin-top:8px}
 .journalitems+.page-footer{width:100%;max-width:1120px;padding:20px 10px 0 16px}
@@ -284,7 +287,7 @@ body[data-layout=mix] .pr[aria-pressed=true],body[data-layout=mix] .pr[aria-pres
 .globalview .drawerlog{min-height:0;max-height:none;flex:1;overflow:auto;padding:0 4px 8px}
 .globalview .suggestions,.globalview .chatcompose{margin:0;flex-shrink:0}
 .chatcompose textarea{resize:none;field-sizing:content;min-height:40px;height:auto;max-height:min(192px,24dvh);overflow-y:auto}
-@media(max-width:680px){#workspace:has(.globalview){height:calc(100dvh - 10px)}.summarystrip button+button{margin-inline-start:0}.journalitems .appealitem{padding:12px 8px;gap:8px}.journalitems+.page-footer{padding-inline:8px 0;gap:8px}.analytic .statsline{gap:16px;margin-bottom:24px}.globalview{gap:8px}}
+@media(max-width:680px){#workspace:has(.globalview){height:calc(100dvh - 10px)}.summarystrip button+button{margin-inline-start:0}.journalitems .appealitem{padding:16px 8px;gap:8px}.journalitems+.page-footer{padding-inline:8px 0;gap:8px}.analytic .statsline{gap:16px;margin-bottom:24px}.globalview{gap:8px}}
 
 
 
@@ -300,7 +303,7 @@ body[data-layout=mix] .pr[aria-pressed=true],body[data-layout=mix] .pr[aria-pres
 .summarystrip button[data-act=attention-only] svg,.summarystrip button[data-act=attention-only] strong{color:var(--notice)}
 .summarystrip button[data-act=risk-only][aria-pressed=true]{color:var(--danger);background:rgb(211 46 48 / 12%)}
 .summarystrip button[data-act=attention-only][aria-pressed=true]{color:var(--notice-text);background:rgb(220 116 29 / 14%)}
-body [data-pop=topic],body [data-pop=dept],body [data-pop=calendar],#reading .quiet[data-pop=state],select{border-radius:12px}
+body [data-pop=topic],body [data-pop=dept],body [data-pop=calendar],#reading .quiet[data-pop=state],select{border-radius:var(--action-radius)}
 .pop [data-option]{display:flex;align-items:center;gap:12px;line-height:20px}.pop [data-option] .opt-mark{width:16px;height:16px;flex:none;visibility:hidden}
 .pop [data-option][aria-pressed=true] .opt-mark{visibility:visible}.pop [data-option][aria-pressed=true]{background:transparent;color:var(--ink)}.pop [data-option]:focus-visible,.pop [data-option]:hover{background:var(--hover)}
 .browse{align-self:start}.browse>.sectiontabs{margin:0 0 16px}
@@ -314,9 +317,8 @@ body [data-pop=topic],body [data-pop=dept],body [data-pop=calendar],#reading .qu
 #reading .daylabel{margin:16px 0 8px;padding-inline:12px}
 #reading .source{padding-inline:12px;border-radius:12px;column-gap:12px}
 #reading .sourcebody{min-width:0}#reading .source .tags{gap:4px 8px}#reading .source .sourcebody p{margin:8px 0 0}
-#reading .source.highlight .tag,#reading .source:focus-within .tag{background:transparent}
 #reading .source:focus-within{background:var(--wash)}
-@media(hover:hover){#reading .source:hover{background:var(--wash)}#reading .source:hover .tag{background:transparent}}
+@media(hover:hover){#reading .source:hover{background:var(--wash)}}
 #reading [data-act=more-history]{margin-top:12px;margin-left:12px}
 .fullread .crumbs{margin-bottom:24px}
 .journalitems .dayheader{margin:32px 0 12px}.journalitems .dayheader:first-child{margin-top:0}.journalitems .appealitem .tags{margin:0;gap:4px 8px}.journalitems .appealtext{margin-top:8px}
@@ -327,7 +329,7 @@ body [data-pop=topic],body [data-pop=dept],body [data-pop=calendar],#reading .qu
 #assistantPanel{gap:0}.drawerhead{margin-bottom:16px}#assistantPanel .suggestions{margin:16px 0 8px}#assistantPanel .chatcompose{margin-top:0}.chatcompose .contextwrap:not(:empty){margin-bottom:8px}
 @media(max-width:680px){:root{--frame-radius:16px}#reading .source{padding-inline:8px;column-gap:8px}#reading .decision{margin-top:16px}#reading .sectiontop{margin-top:24px}}
 
-.popwrap .quiet[data-pop]{border-radius:12px}
+.popwrap .quiet[data-pop]{border-radius:var(--action-radius)}
 .pop .cal-actions button.solid,.cal-actions .solid:focus{background:var(--accent);color:var(--accent-ink)}
 
 @media(prefers-reduced-motion:no-preference){
@@ -351,7 +353,7 @@ b,strong,th,h1,h2,h3,h4,h5,h6{font-weight:600}
 #reading .sourcebody{position:relative;padding-inline-end:40px}
 .sourcebody .open-source-record{position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;background:transparent;color:var(--muted);padding:0;border-radius:12px}
 .sourcebody .open-source-record:hover,.sourcebody .open-source-record:focus-visible{background:var(--soft);color:var(--ink)}.open-source-record svg{width:16px;height:16px}
-.appealitem[aria-current=true]{background:var(--wash)}.appealitem[aria-current=true] .tag{background:transparent}
+.appealitem[aria-current=true]{background:var(--wash)}
 .chatcompose button.square:not(:disabled),.chatcompose button.square:not(:disabled):hover{background:var(--accent);color:white}.chatcompose button.square:not(:disabled):focus-visible{background:#167747}.chatcompose button.square{position:relative;isolation:isolate;border-radius:9999px}
 .chatcompose button.square .button-light{position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);pointer-events:none}
 @media (hover:hover){.railnav .exitbutton:hover{background:rgb(211 46 48 / 10%)}}
@@ -1747,7 +1749,10 @@ async function submitFile(){
     const items = filtered()
     const narrowed=range||status||quickFilter||topic2||department||query||importSelection
     const total=integer.format(groups.length)
-    const stats=narrowed?`Найдено ${items.length} из ${total}${importSelection?(importSelection.created?' после импорта, новые':' после импорта, дополненные'):''}`:`${total} ${countWord(groups.length,problemForms)}<span class='appeals-total'>${appealCount(raw.length)}</span>`
+    const metric=(value,forms,glyph)=>`<span class="total-item">${icon(glyph)}<strong>${integer.format(value)}</strong> <span>${countWord(value,forms)}</span></span>`
+    const stats=narrowed
+      ? `<span>Найдено <strong>${integer.format(items.length)}</strong> из ${total}${importSelection?(importSelection.created?' после импорта, новые':' после импорта, дополненные'):''}</span>`
+      : metric(groups.length,problemForms,'layers')+' '+metric(raw.length,appealForms,'note')
     const head=`<div class="screenhead focus-head"><h1>Обзор</h1><div class="focus-totals"><span role="status">${stats}</span>${narrowed?btn("reset","Сбросить","plain"):""}</div>${actionsTop()}${mobileMenuButton()}</div>`+(service.me.department?'<div class="unit-caption">'+h(service.me.department)+'</div>':'')
     if(!raw.length&&!service.me.admin)return head+'<section class="emptybox"><h2>Пока нет обращений</h2></section>'
     if(!raw.length)return head + '<section class="emptybox"><h2>Пока нет обращений</h2><p>Импортируйте CSV, чтобы увидеть проблемы и исходные обращения.</p></section>';
@@ -1788,7 +1793,7 @@ async function submitFile(){
     const records = rows.slice((appealPage - 1) * size, appealPage * size).map((s) => {
       const k = dayKey(s.time), head = k !== day3 ? `<h2 class="dayheader">${russianDay(s.time)}</h2>` : "";
       day3 = k;
-      return head + `<button class="appealitem" data-open-source="${h(s.id)}" aria-label="${h(s.id)}. К проблеме: ${h(bySource.get(s.id).title)}"><time>${s.time === null ? "—" : clockTime.format(s.time)}</time><span><span class="tags"><strong>${h(roles[s.role] || s.role || "Автор не указан")}</strong><span class="tag">${h(channels[s.channel] || s.channel || "Источник не указан")}</span><span class="tag">${h(s.id)}</span></span><span class="appealtext">${h(s.text)}</span></span><span class="problem-link" aria-hidden="true">${icon("next")}</span></button>`;
+      return head + `<button class="appealitem" data-open-source="${h(s.id)}" aria-label="${h(s.id)}. К проблеме: ${h(bySource.get(s.id).title)}"><time>${s.time === null ? "—" : clockTime.format(s.time)}</time><span><span class="tags"><strong>${h(roles[s.role] || s.role || "Автор не указан")}</strong><span class="tag">${h(channels[s.channel] || s.channel || "Источник не указан")}</span><span class="tag appeal-id">${h(s.id)}</span></span><span class="appealtext">${h(s.text)}</span></span><span class="problem-link" aria-hidden="true">${icon("next")}</span></button>`;
     }).join("");
     return heading("Обращения", actionsTop()) + `<div class="toolsline"><label class="search">${icon("search")}<input type="search" id="appealSearch" aria-label="Поиск обращений" placeholder="Текст или номер обращения" value="${h(appealQuery)}"></label>${periodControl()}</div><div class="journalitems">${records || "<p>Обращения не найдены</p>"}</div><div class="page-footer">${appealCount(rows.length)}${paginated(total)}</div>`;
   }

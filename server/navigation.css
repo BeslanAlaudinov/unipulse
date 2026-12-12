@@ -18,11 +18,10 @@ body > #stage {
 .admin-menu { min-width:0; }
 .admin-menu summary,.admin-menu a,#navigation>a,.personal-link {
   display:flex; align-items:center; justify-content:flex-start; text-decoration:none; cursor:pointer;
-  font:500 14px/1.35 Geist,Arial,sans-serif; color:#121214; padding:12px; min-height:44px;
+  font-family:inherit; font-size:14px; font-weight:500; line-height:1.35; letter-spacing:-.006em;
+  color:var(--ink,#121214); padding:12px; min-height:44px;
   background:transparent; gap:12px; border-radius:12px; list-style:none; box-sizing:border-box;
 }
-.admin-menu summary { gap:8px; }
-#navigation .admin-menu summary { padding-right:8px; }
 #navigation > a,#navigation > button { font-weight:500; }
 #navigation > [aria-current=page] { font-weight:600; }
 .admin-menu summary .navlabel { white-space:nowrap; }
@@ -30,10 +29,9 @@ body > #stage {
 .admin-menu summary svg:last-child { width:16px; height:16px; margin-left:auto; }
 .admin-menu[open] summary svg:last-child { transform:rotate(180deg); }
 .admin-menu>div { display:grid; gap:4px; padding:4px 0 0 16px; }
-.admin-menu :is(a,summary):hover:not([aria-current]),#navigation>a:hover:not([aria-current]) { background:#f6f6f7; }
+.admin-menu :is(a,summary):hover:not([aria-current]),#navigation>a:hover:not([aria-current]) { background:var(--hover,#f6f6f7); }
 .admin-menu a[aria-current],#navigation>a[aria-current],#rail a[aria-current] { background:#f1f1f2; font-weight:600; }
 .admin-menu :is(a,summary):focus-visible,#navigation>a:focus-visible { background:#e6e6e9; outline:none; }
-#navigation> :is(.admin-menu,.personal-link) { margin-top:12px; }
 #navigation { display:grid; align-content:start; gap:4px; min-height:0; overflow-y:auto; scrollbar-width:none; }
 #navigation svg,.inline-menu svg,.personal-link svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 #rail.work-rail,.railnav { display:flex; flex-direction:column; padding:32px 16px 16px; gap:0; }

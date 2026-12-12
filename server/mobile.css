@@ -45,7 +45,7 @@ body[data-layout] { display: flow-root; height: 100dvh; overflow: clip; }
   .screenhead { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 16px; }
   .screenhead h1 { margin: 0; font-size: 28px; line-height: 1.15; }
   .screenhead .actions { display: none; }
-  .app-menu { display: inline-grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; background: var(--action-soft); border-radius: 16px; }
+  .app-menu { display: inline-grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; background: var(--action-soft); border-radius: var(--action-radius); }
   .app-menu svg { width: 20px; height: 20px; }
   .app-actions button { min-height: 48px; }
   .toolsline, .filterbar { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
@@ -87,7 +87,12 @@ body[data-layout] { display: flow-root; height: 100dvh; overflow: clip; }
   .analytic .chartheading { display: grid; justify-items: start; gap: 12px; }
   .analytic .barrank, .analytic .barhead { grid-template-columns: minmax(0,1.3fr) repeat(2,minmax(0,.8fr)); gap: 8px; padding-inline: 0; }
   .analytic .measure { min-width: 0; }
-  .journalitems .appealitem { grid-template-columns: 44px minmax(0,1fr) 16px; gap: 8px; padding: 12px 4px; }
+  .journalitems .appealitem { grid-template-columns: minmax(0,1fr) 16px; gap: 8px; padding: 16px 4px; }
+  .journalitems .appealitem time { position:absolute; top:16px; left:4px; line-height:24px; }
+  .journalitems .appealitem .tags { padding-left:50px; }
+  .journalitems .appealitem+.appealitem::before { left:4px; right:4px; }
+  .journalitems .appealitem .problem-link { grid-column:2; }
+  .journalitems .appeal-id { margin-left:0; }
   .journalitems .appealitem time { grid-column: 1; }
   .page-footer { flex-wrap: wrap; gap: 8px; }
   .numberpages { max-width: 100%; }
