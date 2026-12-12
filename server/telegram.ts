@@ -4,11 +4,17 @@ import {account,requireApplicant,personal,submit,reply} from './workflow.ts'
 
 const token=process.env.TELEGRAM_BOT_TOKEN?.trim()
 const hash=(code:string)=>createHash('sha256').update(code).digest('hex')
+const username='unipulse_chesu_bot'
+const commands=[
+  ['status','Посмотреть свои обращения'],['new','Как отправить обращение с текстом или фото'],
+  ['reply','Как дополнить обращение'],['yes','Как подтвердить решение'],['no','Как вернуть на проверку'],
+  ['help','Все команды'],['stop','Отключить Telegram от аккаунта']
+].map(([command,description])=>({command,description}))
 let bot=''
-export const telegramState=()=>({enabled:!!bot,configured:!!token})
+export const telegramState=()=>({username,enabled:!!bot,configured:!!token})
 async function request(method:string,payload:object={}){
   const res=await fetch('https://api.telegram.org/bot'+token+'/'+method,{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(35000)
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(35000)
   })
   const data=await res.json() as any
   if(!res.ok||!data.ok)throw Error('Telegram unavailable')
@@ -41,11 +47,15 @@ export async function received(m:any){
   const chat=String(m.chat.id)
   const login=db.prepare('SELECT login FROM telegram WHERE chat=?').get(chat)?.login
   const match=text.match(/^\/start ([\w-]{32})$/)
-  if(match&&!login){
+  if(match&&login)return 'Этот Telegram уже подключён. Чтобы сменить аккаунт, отправьте /stop и снова откройте ссылку из UniPulse.'
+  if(match){
     const row=db.prepare('UPDATE telegram SET chat=?,code=NULL,expires=NULL WHERE code=? AND expires>? RETURNING login').get(chat,hash(match[1]),Date.now())
     return row?'Уведомления подключены.\n'+instructions:'Ссылка недействительна. Создайте новую в UniPulse.'
   }
-  if(!login)return 'Подключите Telegram в разделе «Мои обращения» в UniPulse.'
+  if(!login)return 'Войдите в UniPulse и откройте «Мои обращения» → «Уведомления». Нажмите «Подключить» рядом с Telegram и перейдите по ссылке.'
+  if(text==='/new')return 'Отправьте описание вместе с командой, например «/new В аудитории 201 не работает проектор». Можно приложить фото и написать команду в подписи.'
+  if(text==='/reply')return 'Отправьте /reply, номер обращения и уточнение одним сообщением. Номера доступны в /status.'
+  if(text==='/yes'||text==='/no')return 'Укажите после '+text+' номер обращения из /status'+(text==='/no'?' и причину возврата.':'.')
   if(text==='/stop'){unlink(String(login));return 'Уведомления отключены.'}
   if(account(String(login)).admin)return 'Личные обращения доступны только заявителям.'
   const status=text.match(/^\/status(?:\s+([1-9]\d*))?$/)
@@ -89,13 +99,20 @@ async function deliver(){
 }
 export async function startTelegram(){
   if(!token)return
-  let offset=0,started=false
+  let offset=0,started=false,registered=false
   while(true){
     try{
       if(!bot){
         const info=await request('getMe')
-        if(!/^[a-zA-Z0-9_]+$/.test(info.username))throw Error()
-        bot=info.username
+        if(info.username?.toLowerCase()!==username){
+          console.warn('Проверьте токен Telegram. Ожидался бот @'+username)
+          return
+        }
+        bot=username
+        if(!registered){
+          try{await request('setMyCommands',{commands});registered=true}
+          catch{console.warn('Не удалось обновить команды Telegram.')}
+        }
       }
       const updates=await request('getUpdates',{offset,timeout:25,allowed_updates:['message']})
       if(!started){void deliver();started=true}
@@ -104,7 +121,10 @@ export async function startTelegram(){
         let text
         try{text=await received(u.message)}
         catch(e){text=e instanceof RequestError?e.message:'Не удалось обработать сообщение. Попробуйте ещё раз.'}
-        if(text)await request('sendMessage',{chat_id:u.message.chat.id,text})
+        if(text){
+          try{await request('sendMessage',{chat_id:u.message.chat.id,text})}
+          catch{console.warn('Ответ Telegram не доставлен.')}
+        }
       }
     }catch{bot='';console.warn('Telegram недоступен. Повтор через 30 секунд.');await pause(30000)}
   }

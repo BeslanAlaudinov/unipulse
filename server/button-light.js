@@ -83,7 +83,7 @@
  return {wake,press(){press=1;wake()},dispose(){size.disconnect();visible.disconnect();cancelAnimationFrame(frame);canvas.remove()}};
  }
  function attach(){
-   const buttons=new Set(!media.matches && fine.matches ? [...document.querySelectorAll('button.primary-action:not(:disabled)')].filter(button=>button.getClientRects().length) : []);
+   const buttons=new Set(!media.matches && fine.matches ? [...document.querySelectorAll(':is(button,a).primary-action:not(:disabled)')].filter(button=>button.getClientRects().length) : []);
    for(const [button,effect] of instances)if(!buttons.has(button)){effect.dispose();instances.delete(button)}
    for(const button of buttons)if(!instances.has(button))instances.set(button,mount(button));
  }

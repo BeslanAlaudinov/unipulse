@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { createEmployee, db, departments, history, importCsv, initialize, logout, RequestError, session, signIn, snapshot } from './store.ts'
 import {account,administer,directory,photoFor,personal,reply,requireAdmin,requireApplicant,requireWork,submit,suggest,workspace,updateReview,roles} from './workflow.ts'
 import {taxonomy} from '../src/types.ts'
+import {emailAction,emailState,startEmail} from './email.ts'
 import {issueLink,startTelegram,telegramState,unlink} from './telegram.ts'
 import { aiEnabled, answer } from './assistant.ts'
 import { changePassword, selectionPage } from './store.ts'
@@ -177,15 +178,21 @@ const server=createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'image/jpeg','Content-Security-Policy':"default-src 'none'; sandbox",'Cross-Origin-Resource-Policy':'same-origin'})
       return res.end(photo)
     }
-    if(path==='/api/my'&&method==='GET')return respond(200,{...personal(login),...feed(login),roles,telegram:telegramState(),speech:speechEnabled})
+    if(path==='/api/connections'&&method==='GET'){
+      requireApplicant(login)
+      return respond(200,{telegram:telegramState(),connected:!!db.prepare('SELECT 1 FROM telegram WHERE login=? AND chat IS NOT NULL').get(login),email:emailState(login)})
+    }
+    if(path==='/api/my'&&method==='GET')return respond(200,{...personal(login),...feed(login),roles,telegram:telegramState(),email:emailState(login),speech:speechEnabled})
     if(path==='/api/admin'&&method==='GET')return respond(200,{...directory(login),departments,roles,me:account(login),telegram:telegramState(),ai:aiEnabled})
-    if(method==='POST'&&['/api/admin','/api/suggest','/api/submit','/api/reply','/api/telegram'].includes(path)){
+    if(method==='POST'&&['/api/admin','/api/suggest','/api/submit','/api/reply','/api/telegram','/api/email'].includes(path)){
       const body=await json(req,path==='/api/submit'?7040000:32000)
       if(session(token)!==login)throw new RequestError(401,'Войдите снова.')
       if(path==='/api/admin')return respond(200,administer(login,body))
       if(path==='/api/suggest')return respond(200,await suggest(login,body))
       if(path==='/api/submit')return respond(201,await submit(login,body))
       if(path==='/api/reply')return respond(200,reply(login,body))
+      if(path==='/api/email')return respond(200,await emailAction(login,body))
+      requireApplicant(login)
       return respond(200,body.action==='unlink'?unlink(login):issueLink(login))
     }
     if(method==='POST'&&(path==='/api/cases'||path==='/api/subscriptions')){
@@ -253,5 +260,5 @@ const server=createServer(async(req,res)=>{
     if(!res.headersSent)respond(known?error.status:500,{error:known?error.message:'Не удалось обработать запрос.'})
   }
 })
-server.once('listening',()=>void startTelegram())
+server.once('listening',()=>{void startTelegram();startEmail()})
 server.listen(port,'127.0.0.1',()=>console.log('UniPulse: http://127.0.0.1:'+port))

@@ -17,7 +17,7 @@ test('Права, подача, общая проблема, переписка,
   const url='http://127.0.0.1:'+port
   const p=spawn(process.execPath,['server/main.ts'],{env:{...process.env,PORT:String(port),
     UNIPULSE_DATA_DIR:dir,UNIPULSE_ADMIN:'owner',UNIPULSE_PASSWORD:'pw',
-    OPENAI_API_KEY:'',TELEGRAM_BOT_TOKEN:'',UNIPULSE_AI_URL:''}})
+    OPENAI_API_KEY:'',TELEGRAM_BOT_TOKEN:'',RESEND_API_KEY:'',EMAIL_FROM:'',UNIPULSE_AI_URL:''}})
   t.after(async()=>{if(p.exitCode===null){const end=once(p,'exit');p.kill();await end}await rm(dir,{recursive:true,force:true})})
   p.stderr.on('data',d=>process.stderr.write(d))
   await once(p.stdout,'data')
@@ -36,7 +36,8 @@ test('Права, подача, общая проблема, переписка,
   const admin=await sign('owner')
   await admin('/my',undefined,403)
   await admin('my',undefined,403)
-  for(const path of ['suggest','submit','reply','subscriptions','telegram']){
+  await admin('connections',undefined,403)
+  for(const path of ['suggest','submit','reply','subscriptions','telegram','email']){
     await admin(path,{text:'Не работает проектор',types:[]},403)
   }
   assert.equal(Object.hasOwn(await admin('admin'),'routes'),false)
@@ -201,6 +202,8 @@ test('Права, подача, общая проблема, переписка,
   await staff('state',undefined,401)
   await (await sign('local'))('state',undefined,403)
   await student('telegram',{},503)
+  await student('email',{action:'request',address:'test@example.com'},503)
+  assert.deepEqual((await student('connections')).email,{enabled:false,address:null,pending:null})
   const docs={text:'Мне нужна справка об обучении',room:'310',building:'Корпус 3'}
   await student('submit',docs,201)
   assert.equal((await teacher('suggest',docs)).match,null)
@@ -235,19 +238,32 @@ test('Права, подача, общая проблема, переписка,
   assert.equal((await admin('state')).reviews[docsIssue.id].status,'new')
 })
 
-test('Telegram — одноразовая привязка, создание, защита от дублей, статус, отзыв',async t=>{
+test('Telegram и почта — привязка, создание, защита от дублей, статус, доставка и отзыв',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'uni-bot-'))
   process.env.UNIPULSE_DATA_DIR=dir
   process.env.TELEGRAM_BOT_TOKEN='fixture'
+  process.env.RESEND_API_KEY='fixture'
+  process.env.EMAIL_FROM='test@example.com'
+  const {emailAction,emailState,deliverEmail}=await import('./email.ts')
   const {db,createEmployee}=await import('./store.ts')
   const {received,issueLink,startTelegram}=await import('./telegram.ts')
   const {personal,updateReview}=await import('./workflow.ts')
   const real=global.fetch
   t.after(async()=>{global.fetch=real;db.close();await rm(dir,{recursive:true,force:true})})
-  global.fetch=async url=>{
+  const mails=[]
+  let commands
+  global.fetch=async (url,options)=>{
+    if(url==='https://api.resend.com/emails'){
+      mails.push(JSON.parse(options.body))
+      return Response.json({id:'sent'})
+    }
+    if(url.endsWith('/setMyCommands')){
+      commands=JSON.parse(options.body).commands
+      return Response.json({ok:true,result:true})
+    }
     if(url.endsWith('/getFile'))return Response.json({ok:true,result:{file_size:200,file_path:'photos/one.jpg'}})
     if(url.endsWith('/photos/one.jpg'))return new Response(await sharp({create:{width:8,height:8,channels:3,background:'white'}}).jpeg().toBuffer())
-    if(url.endsWith('/getMe'))return Response.json({ok:true,result:{username:'test_bot'}})
+    if(url.endsWith('/getMe'))return Response.json({ok:true,result:{username:'unipulse_chesu_bot'}})
     if(url.endsWith('/getUpdates'))return new Promise(()=>{})
     throw Error('unexpected network call')
   }
@@ -255,7 +271,22 @@ test('Telegram — одноразовая привязка, создание, з
   void startTelegram()
   await new Promise(resolve=>setImmediate(resolve))
   assert.throws(()=>issueLink('manager'),/Личные обращения/)
-  const code=new URL(issueLink('student').url).searchParams.get('start')
+  assert.ok(commands.some(c=>c.command==='status'))
+  const link=new URL(issueLink('student').url)
+  assert.equal(link.pathname,'/unipulse_chesu_bot')
+  const code=link.searchParams.get('start')
+  const request={action:'request',address:'Student@example.com'}
+  await assert.rejects(emailAction('manager',request),/Личные обращения/)
+  await assert.rejects(emailAction('student',{...request,address:'a@b.org,b@c.org'}),/Проверьте/)
+  await emailAction('student',request)
+  assert.equal(emailState('student').pending,'student@example.com')
+  assert.equal(emailState('student').address,null)
+  await assert.rejects(emailAction('student',request),/Новый код/)
+  const confirm={action:'confirm',code:mails[0].text.match(/\d{6}/)[0]}
+  await assert.rejects(emailAction('student',{...confirm,code:'wrong'}),/не подошёл/)
+  await emailAction('student',confirm)
+  assert.equal(emailState('student').address,'student@example.com')
+  await assert.rejects(emailAction('student',confirm),/истёк/)
   const msg=(text,id=13)=>received({chat:{id,type:'private'},from:{id},message_id:123,text})
   assert.match(await msg('/start '+code),/подключены/)
   assert.match(await msg('/start '+code,14),/недействительна/)
@@ -270,6 +301,10 @@ test('Telegram — одноразовая привязка, создание, з
   subscribe('student',['Проекторы'])
   await decide('manager',{id:'WEBCASE-'+id,action:'publish',text:'В корпусе нет изображения на экране'},()=>{})
   assert.equal(db.prepare('SELECT count(*) n FROM notices WHERE login=?').get('student').n,1)
+  assert.equal(db.prepare('SELECT count(*) n FROM email_outbox').get().n,1)
+  await deliverEmail()
+  assert.deepEqual(mails[1].to,['student@example.com'])
+  assert.match(mails[1].text,/изображения/)
   await decide('manager',{id:'WEBCASE-'+id,action:'restore'},()=>{})
   assert.equal(db.prepare('SELECT count(*) n FROM notices WHERE login=?').get('student').n,2)
   await msg('/reply '+id+' Проверили утром')
@@ -285,6 +320,26 @@ test('Telegram — одноразовая привязка, создание, з
   assert.match(await msg('/status'),/Страница 1 из 2/)
   assert.ok(!(await msg('/status')).includes(id))
   assert.ok((await msg('/status 2')).includes(id))
+  assert.ok(db.prepare('SELECT count(*) n FROM email_outbox').get().n>=2)
+  await emailAction('student',{action:'unlink'})
+  assert.equal(emailState('student').address,null)
+  assert.equal(db.prepare('SELECT count(*) n FROM email_outbox').get().n,0)
+  assert.equal(personal('student').connected,true)
+  createEmployee('another','pw','teacher')
+  await emailAction('another',{action:'request',address:'teacher@example.com'})
+  const expiredCode=mails.at(-1).text.match(/\d{6}/)[0]
+  db.prepare('UPDATE email_codes SET expires=0 WHERE login=?').run('another')
+  await assert.rejects(emailAction('another',{action:'confirm',code:expiredCode}),/истёк/)
+  assert.equal(emailState('another').address,null)
+  createEmployee('third','pw','student')
+  await emailAction('third',{action:'request',address:'third@example.com'})
+  const valid=mails.at(-1).text.match(/\d{6}/)[0]
+  const wrong=valid==='111111'?'222222':'111111'
+  for(let i=0;i<5;i++){
+    await assert.rejects(emailAction('third',{action:'confirm',code:wrong}),i<4?/не подошёл/:/закончились/)
+  }
+  await assert.rejects(emailAction('third',{action:'confirm',code:valid}),/истёк/)
+  assert.equal(emailState('third').address,null)
   await msg('/stop')
   assert.equal(personal('student').connected,false)
   assert.ok(!(await msg('/status')).includes(id))

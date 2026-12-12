@@ -49,6 +49,13 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY,actor TEXT,action TEXT,target TEXT,stamp TEXT);
  CREATE TABLE IF NOT EXISTS telegram(login TEXT PRIMARY KEY REFERENCES accounts(login), chat TEXT UNIQUE, code TEXT UNIQUE, expires INTEGER);
  CREATE TABLE IF NOT EXISTS notices(seq INTEGER PRIMARY KEY, login TEXT, body TEXT, tries INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS email_links(login TEXT PRIMARY KEY REFERENCES accounts(login), address TEXT NOT NULL UNIQUE);
+ CREATE TABLE IF NOT EXISTS email_codes(login TEXT PRIMARY KEY REFERENCES accounts(login), address TEXT NOT NULL,
+   digest TEXT NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS email_limits(login TEXT NOT NULL, recipient TEXT NOT NULL, stamp INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS email_outbox(id TEXT PRIMARY KEY, login TEXT NOT NULL REFERENCES email_links(login) ON DELETE CASCADE,
+   body TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS email_due ON email_outbox(due);
  CREATE INDEX IF NOT EXISTS turns_employee_scope ON turns(login,scope,id);
 `)
 

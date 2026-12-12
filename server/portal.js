@@ -2,7 +2,7 @@
 'use strict'
 const $=s=>document.querySelector(s), admin=location.pathname==='/admin'
 const h=x=>String(x??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]))
-const paths={back:'M20 12H4m7-7-7 7 7 7',home:'M3 4h18v16H3z M9 4v16 M12 9h6m-6 4h4',user:'M4 20v-1a8 7 0 0 1 16 0v1 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',note:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6m-6 4h4',add:'M12 5v14 M5 12h14',close:'M6 6l12 12M6 18 18 6',logout:'M9 4H4v16h5m5-13 5 5-5 5m5-5H8',down:'m6 9 6 6 6-6',check:'m4 12 5 5 11-11',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l4 2',send:'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3'}
+const paths={mail:'M3 5h18v14H3z M3 6l9 7 9-7',bell:'M18 9a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 20a2 2 0 0 0 4 0',back:'M20 12H4m7-7-7 7 7 7',home:'M3 4h18v16H3z M9 4v16 M12 9h6m-6 4h4',user:'M4 20v-1a8 7 0 0 1 16 0v1 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',note:'M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6m-6 4h4',add:'M12 5v14 M5 12h14',close:'M6 6l12 12M6 18 18 6',logout:'M9 4H4v16h5m5-13 5 5-5 5m5-5H8',down:'m6 9 6 6 6-6',check:'m4 12 5 5 11-11',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l4 2',send:'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3'}
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
 const btn=(a,t,id='',cls='',i='')=>'<button type="button" class="'+cls+'" data-do="'+a+'" data-id="'+h(id)+'">'+(i?icon(i):'')+h(t)+'</button>'
 const modal=$('#dialog'),main=$('#content')
@@ -146,11 +146,83 @@ function ticket(t){
  (done?'<div class="reply"><strong>Ответ подразделения</strong><p>'+h(t.result)+'</p></div>':'')+
  (actions?'<div class="actions">'+actions+'</div>':'')+'</article>'
 }
+async function connections(){
+ inFlight=true
+ try{Object.assign(data,await api('connections'))}finally{inFlight=false}
+ const {email,telegram,connected}=data
+ function channel(key,title,symbol,detail,active,available,pending){
+   const action=active?btn('disconnect','Отключить',key,'danger'):available?btn(key,pending?'Ввести код':'Подключить',key,'primary-action'):''
+   const state=!available?'Пока недоступно':active?'Подключено':pending?'Ждём подтверждения':''
+   return '<div class="channel"><div class="channel-info">'+icon(symbol)+'<div><strong>'+title+'</strong>'+
+     (detail?'<small>'+h(detail)+'</small>':'')+(state?'<small class="'+(active&&available?'good':'')+'">'+state+'</small>':'')+'</div></div>'+action+'</div>'
+ }
+ modal.innerHTML='<div class="row"><h2 id="modalHeading">Уведомления</h2>'+btn('close','', '', 'close','close')+'</div>'+
+   '<div class="stack channels"><p>Узнавайте об изменениях статуса и вопросах по обращениям. Можно подключить оба канала.</p>'+
+   channel('telegram','Telegram','send','@'+telegram.username,connected,telegram.enabled,false)+
+   channel('email','Почта','mail',email.address||email.pending,!!email.address,email.enabled,!!email.pending)+
+   '<div class="channel"><div class="channel-info">'+icon('bell')+'<div><strong>Сбои в кампусе</strong><small>'+(data.subscriptions.length?'Выбрано тем — '+data.subscriptions.length:'Темы не выбраны')+'</small></div></div>'+btn('subscriptions','Выбрать темы')+'</div><p class="error" role="alert"></p></div>'
+ modal.querySelector('.close').setAttribute('aria-label','Закрыть')
+ if(!modal.open)modal.showModal()
+ modal.querySelector('.close').focus()
+}
+function channelForm(...args){
+ const f=form(...args)
+ const back=f.querySelector('.actions [data-do=close]')
+ back.dataset.do='connections'
+ back.textContent='Назад'
+ return f
+}
+async function linkTelegram(){
+ inFlight=true
+ let url
+ try{url=(await api('telegram',{action:'link'})).url}finally{inFlight=false}
+ if(!modal.open)return
+ const f=channelForm('Подключить Telegram','<p>Откройте @'+h(data.telegram.username)+' и нажмите «Запустить». Личная ссылка действует 10 минут. Не пересылайте её.</p><a target="_blank" rel="noopener noreferrer" class="primary-action" href="'+h(url)+'">'+icon('send')+'Открыть Telegram</a>','Проверить',async()=>{
+   if(!(await api('connections')).connected)throw Error('Бот ещё не подтвердил подключение.')
+   await refresh('Telegram подключён')
+ })
+ f.querySelector('[type=submit]').className=''
+ f.querySelector('a').focus()
+ const until=Date.now()+600000
+ const visible=()=>modal.open&&f.isConnected
+ async function poll(){
+   if(!visible())return
+   if(Date.now()>until){f.querySelector('.error').textContent='Ссылка истекла. Вернитесь назад и получите новую.';return}
+   if(!inFlight&&!document.hidden){
+     try{
+       const state=await api('connections')
+       if(state.connected&&visible()&&!inFlight)return refresh('Telegram подключён')
+     }catch{/* Ручная проверка остаётся доступной. */}
+   }
+   if(visible())setTimeout(poll,2500)
+ }
+ setTimeout(poll,2500)
+}
+function requestEmail(){
+ channelForm('Подключить почту','<label><span>Электронная почта</span><input type="email" name="address" maxlength="254" autocomplete="email" placeholder="name@example.com" required></label>','Получить код',async({address})=>{
+   const result=await api('email',{action:'request',address})
+   if(modal.open)confirmEmail(result.address)
+ })
+}
+function confirmEmail(address){
+ const f=channelForm('Подтвердите почту','<p>Отправили код на <strong>'+h(address)+'</strong>. Он действует 10 минут.</p>'+
+   '<label><span>Код из письма</span><input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>'+
+   '<div class="code-actions">'+btn('resend','Отправить ещё раз')+btn('change-email','Изменить почту')+'</div>','Подтвердить',async({code})=>{
+     await api('email',{action:'confirm',code})
+     await refresh('Почта подключена')
+   })
+ const resend=f.querySelector('[data-do=resend]')
+ resend.onclick=()=>runForm(f,resend,async()=>{
+   await api('email',{action:'request',address})
+   f.elements.code.value=''
+   f._nextFocus=f.elements.code
+   f.querySelector('p').textContent='Отправили новый код на '+address+'. Он действует 10 минут.'
+ })
+}
 function personal(){
  const create=btn('new','Создать обращение','','primary-action','add')
- const tg=data.connected?btn('unlink','Отключить Telegram'):data.telegram.enabled?btn('link','Подключить Telegram','','','send'):''
  const notices=data.notices.map(n=>'<article class="card ticket"><strong>'+h(n.type)+' — '+(n.ended?'работа восстановлена':'подтверждён сбой')+'</strong><p>'+h((n.ended?'Ранее сообщалось — ':'')+n.body)+'</p><small>'+time(n.ended||n.stamp)+'</small></article>').join('')
- return '<header><h1>Мои обращения</h1><div class="actions">'+btn('subscriptions','Уведомления')+tg+(data.tickets.length?create:'')+'</div></header>'+
+ return '<header><h1>Мои обращения</h1><div class="actions">'+btn('connections','Уведомления','','','bell')+(data.tickets.length?create:'')+'</div></header>'+
  (notices?'<section class="stack feed" aria-label="Уведомления">'+notices+'</section>':'')+
  (data.tickets.length?'<div class="stack">'+data.tickets.map(ticket).join('')+'</div>':'<div class="empty">'+icon('note')+'<h2>Пока нет обращений</h2><p>Опишите проблему, и университет направит её в нужное подразделение.</p>'+create+'</div>')
 }
@@ -274,9 +346,9 @@ function manage(action,id){
  const units=data.departments.map(d=>[d.id,d.name])
  const save=async o=>{await api('admin',{action:action==='add'?'create':action,login:id,...o});await refresh('Изменения сохранены')}
 
- const consequences=a?'<p class="effects">Активные сеансы завершатся.'+(a.assigned?' На разбор вернутся задачи исполнителя ('+a.assigned+').':'')+(a.connected?' Telegram будет отключён.':'')+'</p>':''
+ const consequences=a?'<p class="effects">Активные сеансы завершатся.'+(a.assigned?' На разбор вернутся задачи исполнителя ('+a.assigned+').':'')+(a.connected||a.emailLinked?' Внешние уведомления будут отключены.':'')+'</p>':''
  if(action==='block'||action==='enable')return form((action==='block'?'Закрыть доступ для ':'Вернуть доступ для ')+id+'?',action==='block'?consequences:'',action==='block'?'Закрыть доступ':'Вернуть доступ',save,action==='block')
- if(action==='password')return form('Новый пароль для '+id,field('password','Пароль',4096,true,'password')+'<p>Активные сеансы завершатся.'+(a.connected?' Telegram будет отключён.':'')+'</p>','Сменить пароль',save)
+ if(action==='password')return form('Новый пароль для '+id,field('password','Пароль',4096,true,'password')+'<p>Активные сеансы завершатся.'+(a.connected||a.emailLinked?' Внешние уведомления будут отключены.':'')+'</p>','Сменить пароль',save)
  const f=form(a?'Права для '+id:'Новый аккаунт',(a?'':field('login','Логин',64,true)+field('password','Пароль',4096,true,'password'))+picker('role','Роль',Object.entries(data.roles),a?.role||'student')+'<div id="unit" '+(a?.role==='staff'?'':'hidden')+'>'+picker('unit','Рабочее пространство',[['','Только личные обращения'],...units],a?.unit||'')+'</div>'+(a?'<div id="effects" hidden>'+consequences+'</div>':''),a?'Сохранить':'Создать',save)
  if(a)f.addEventListener('change',()=>{
    $('#effects').hidden=f.elements.role.value===a.role&&(a.role!=='staff'||f.elements.unit.value===a.unit)
@@ -347,8 +419,9 @@ document.addEventListener('click',async e=>{
  const {do:act,id}=b.dataset
  if(!act||act==='join')return
  try{
+   if(!admin&&act==='connections')return await connections()
    if(act==='subscriptions'){
-     form('Уведомления о сбоях','<p>Выберите темы. О сбоях и восстановлении сообщим здесь'+(data.connected?' и в Telegram':'')+'. По своим обращениям вы получаете сообщения автоматически.</p><div>'+data.publicTypes.map((name,i)=>'<label class="tick"><input type="checkbox" name="sub'+i+'" '+(data.subscriptions.includes(name)?'checked':'')+'>'+h(name)+'</label>').join('')+'</div>','Сохранить',async values=>{
+     form('Уведомления о сбоях','<p>Выберите темы, по которым хотите узнавать о сбоях и восстановлении работы.</p><div>'+data.publicTypes.map((name,i)=>'<label class="tick"><input type="checkbox" name="sub'+i+'" '+(data.subscriptions.includes(name)?'checked':'')+'>'+h(name)+'</label>').join('')+'</div>','Сохранить',async values=>{
        await api('subscriptions',{types:data.publicTypes.filter((name,i)=>values['sub'+i])})
        await refresh('Подписки сохранены')
      })
@@ -363,16 +436,21 @@ document.addEventListener('click',async e=>{
 
    if(admin){manage(act,id);return}
    if(act==='new'){create();return}
-   if(act==='link'){
+   if(act==='telegram')return await linkTelegram()
+   if(act==='email')return data.email.pending?confirmEmail(data.email.pending):requestEmail()
+   if(act==='resend')return
+   if(act==='change-email'){
      inFlight=true
-     let url
-     try{url=(await api('telegram',{action:'link'})).url}finally{inFlight=false}
-     form('Подключить Telegram','<p>Откройте бота и нажмите «Запустить». Ссылка действует 10 минут.</p><a target="_blank" rel="noopener noreferrer" href="'+h(url)+'">Открыть Telegram</a>','Проверить',async()=>{if(!(await api('my')).connected)throw Error('Подключение пока не подтверждено.');await refresh('Telegram подключён')})
+     try{await api('email',{action:'cancel'})}finally{inFlight=false}
+     if(modal.open)requestEmail()
      return
    }
-   if(act==='unlink'){
-     inFlight=true
-     try{await api('telegram',{action:'unlink'});await refresh('Уведомления отключены')}finally{inFlight=false}
+   if(act==='disconnect'){
+     const name=id==='telegram'?'Telegram':'почту'
+     channelForm('Отключить '+name+'?','<p>'+(id==='telegram'?'Бот перестанет принимать обращения и отправлять уведомления.':'Уведомления больше не будут приходить на '+h(data.email.address)+'.')+'</p>','Отключить',async()=>{
+       await api(id,{action:'unlink'})
+       await refresh(id==='telegram'?'Telegram отключён':'Почта отключена')
+     },true)
      return
    }
    const t=data.tickets.find(x=>x.id===id)

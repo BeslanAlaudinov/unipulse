@@ -30,7 +30,7 @@
   --action-danger: #d32e30;
 }
 
-button.primary-action {
+:is(button,a).primary-action {
   appearance: none;
   position: relative;
   isolation: isolate;
@@ -53,9 +53,9 @@ button.primary-action {
   cursor: pointer;
   transition: background-color 140ms ease;
 }
-button.primary-action:hover { background: #29b679; }
-button.primary-action:focus-visible { background: #208459; }
-button.primary-action:active { background: #25a66e; }
+:is(button,a).primary-action:hover { background: #29b679; }
+:is(button,a).primary-action:focus-visible { background: #208459; }
+:is(button,a).primary-action:active { background: #25a66e; }
 button.primary-action:disabled {
   background: var(--action-soft);
   color: #77777e;

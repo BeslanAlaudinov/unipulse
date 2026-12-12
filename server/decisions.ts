@@ -3,7 +3,7 @@ import {describe} from '../src/analysis.ts'
 import {redact,type Source,type Incident} from '../src/data.ts'
 import {taxonomy} from '../src/types.ts'
 import {db,departments,enqueue,groups,replaceCases,RequestError,transaction} from './store.ts'
-import {account,audit,message,requireAdmin,requireWork,workspace,writeReview} from './workflow.ts'
+import {account,audit,message,notifyApplicant,requireAdmin,requireWork,workspace,writeReview} from './workflow.ts'
 
 const publicTypes=[...new Set(['network','portal','login','course-file','hot-water','heat','water','light','projector','software','pc'].map(k=>taxonomy.get(k)!.type))]
 const stamp=()=>new Date().toISOString()
@@ -45,9 +45,9 @@ export function resources(data:ReturnType<typeof workspace>){
   return {solutions,alerts,restoredIds,publicTypes}
 }
 function broadcast(id:string,type:string,text:string){
-  db.prepare(`INSERT INTO notices(login,body)
-    SELECT t.login,? FROM telegram t JOIN accounts a USING(login) WHERE a.active=1 AND t.chat IS NOT NULL AND
-    (t.login IN (SELECT login FROM subscriptions WHERE type=?) OR t.login IN (SELECT author FROM submissions WHERE incident=?))`).run(text,type,id)
+  const recipients=db.prepare(`SELECT login FROM accounts WHERE active=1 AND role!='admin' AND login IN (
+    SELECT login FROM subscriptions WHERE type=? UNION SELECT author FROM submissions WHERE incident=?)`).all(type,id)
+  for(const row of recipients)notifyApplicant(String(row.login),text)
 }
 function edited(rows:Source[],id:string,action:string,base?:Incident){
   const g=describe(rows,departments,id)

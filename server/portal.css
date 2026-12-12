@@ -130,3 +130,20 @@ form[aria-busy=true] .picker{pointer-events:none}
 #draftQuestion small{font-size:14px}
 
 .feed{margin-bottom:20px}.feed article{overflow-wrap:anywhere}
+
+.channels{gap:20px}
+.channels>p:first-child{color:#51515b}
+.channel,.channel-info,.code-actions{display:flex;align-items:center;gap:12px}
+.channel{justify-content:space-between;flex-wrap:wrap}
+.channel-info{min-width:0;flex:1 1 176px}
+.channel-info>div{min-width:0;overflow-wrap:anywhere}
+.channel-info small{display:block}
+.channel-info svg{align-self:flex-start;margin-top:4px}
+.channel:last-of-type{margin-top:4px;padding-top:20px;border-top:1px solid #eeeef0}
+.channels .error:empty{display:none}
+.code-actions{flex-wrap:wrap;gap:8px}
+.code-actions button{padding-inline:12px}
+@media(max-width:420px){
+ .channel button{width:100%}
+ .code-actions button{flex:1 1 120px;padding-inline:4px}
+}

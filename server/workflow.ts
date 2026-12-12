@@ -120,6 +120,7 @@ export function directory(login:string){
   requireAdmin(login)
   const accounts=db.prepare(`SELECT a.login,a.role,a.unit,a.active,
     EXISTS(SELECT 1 FROM telegram t WHERE t.login=a.login AND t.chat IS NOT NULL) AS connected,
+    EXISTS(SELECT 1 FROM email_links e WHERE e.login=a.login) AS emailLinked,
     (SELECT count(*) FROM reviews WHERE json_extract(payload,'$.status')='working'
       AND json_extract(payload,'$.assignee')=a.login) AS assigned
     FROM accounts a ORDER BY a.login`).all()
@@ -178,7 +179,7 @@ function releaseWork(login:string,actor:string){
   }
 }
 function revoke(login:string){
-  for(const name of ['sessions','telegram','notices'])db.prepare('DELETE FROM '+name+' WHERE login=?').run(login)
+  for(const name of ['sessions','telegram','notices','email_codes','email_links'])db.prepare('DELETE FROM '+name+' WHERE login=?').run(login)
 }
 
 const shared=new Set(['network','projector','light','socket','heat','water','leak','window','hot-water'])
@@ -278,10 +279,19 @@ export function personal(login:string){
       department:unitName(group.ownerId),interrupted:t.interrupted,status:r.status||'new',result:r.result||'',version:r.at,confirmed:t.confirmed,messages:query.all(t.id)}
   }),connected:!!db.prepare('SELECT chat FROM telegram WHERE login=? AND chat IS NOT NULL').get(login)}
 }
+const queueTelegram=db.prepare('INSERT INTO notices(login,body) SELECT login,? FROM telegram WHERE login=? AND chat IS NOT NULL')
+const queueEmail=db.prepare('INSERT INTO email_outbox(id,login,body,due) SELECT lower(hex(randomblob(16))),login,?,? FROM email_links WHERE login=?')
+export function notifyApplicant(login:string,body:string){
+  queueTelegram.run(body,login)
+  queueEmail.run(body,Date.now(),login)
+}
 export function message(id:string,kind:string,text:string){
   db.prepare('INSERT INTO messages(ticket,kind,body,stamp) VALUES(?,?,?,?)').run(id,kind,text,stamp())
   const notice=kind==='question'?'Нужно уточнение.':kind==='status'?text:''
-  if(notice)db.prepare(`INSERT INTO notices(login,body) SELECT s.author,? FROM submissions s JOIN telegram t ON t.login=s.author WHERE s.id=? AND t.chat IS NOT NULL`).run(id+' — '+notice,id)
+  if(notice){
+    const author=db.prepare('SELECT author FROM submissions WHERE id=?').get(id)?.author
+    if(author)notifyApplicant(String(author),id+' — '+notice)
+  }
 }
 function announce(id:string,text:string){
   for(const t of db.prepare('SELECT id FROM submissions WHERE incident=?').all(id))message(String(t.id),'status',text)

@@ -18,6 +18,7 @@
 !/server/clarification.ts
 !/server/decisions.js
 !/server/decisions.ts
+!/server/email.ts
 !/server/import-progress.ts
 !/server/login.html
 !/server/main.ts
